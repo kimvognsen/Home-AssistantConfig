@@ -1,0 +1,95 @@
+# ha_mcp_backup
+schema_version: 1
+domain: automation
+entity_id: '1791882644518'
+captured: '2026-12-02T15:16:13.964917+00:00'
+tool: ha_config_set_automation
+config:
+  id: '1791882644518'
+  alias: "V\xE6rksted V3 \u2013 Central varmestyring"
+  description: "V3: tidsplan, ferie, printere, manuel varme, Boost, hel\xE5rs frostsikring.\
+    \ Prisoptimering aktiveres senere."
+  triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: /1
+  - trigger: time
+    at:
+    - 09:00:00
+    - '16:00:00'
+    - '22:00:00'
+  - trigger: state
+    entity_id:
+    - input_boolean.fyringssaeson
+    - input_boolean.vaerksted_varme_aktiv
+    - input_boolean.holiday_all_mode
+    - input_boolean.holiday_mode_kim
+    - switch.lvd_smart_plug_bambu_p1s
+    - switch.lvd_smart_plug_bambu_h2d
+    - input_boolean.vaerksted_boost
+    - input_boolean.vaerksted_sikkerhedsstop
+    - input_boolean.vaerksted_frostbeskyttelse
+    - input_number.vaerksted_temp_normal
+    - input_number.vaerksted_temp_nat
+    - input_number.vaerksted_temp_boost
+    - sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature
+  actions:
+  - variables:
+      temp: '{{ states(''sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature'')
+        | float(none) }}'
+      sikkerhedsstop: '{{ is_state(''input_boolean.vaerksted_sikkerhedsstop'', ''on'')
+        }}'
+      frost: '{{ is_state(''input_boolean.vaerksted_frostbeskyttelse'', ''on'') }}'
+      fyring: '{{ is_state(''input_boolean.fyringssaeson'', ''on'') }}'
+      manuel: '{{ is_state(''input_boolean.vaerksted_varme_aktiv'', ''on'') }}'
+      setpunkt: '{% if is_state(''input_boolean.holiday_all_mode'',''on'') %}15{%
+        elif is_state(''input_boolean.vaerksted_boost'',''on'') %}{{ states(''input_number.vaerksted_temp_boost'')
+        | float(20) }}{% elif is_state(''input_boolean.holiday_mode_kim'',''on'')
+        or is_state(''switch.lvd_smart_plug_bambu_p1s'',''on'') or is_state(''switch.lvd_smart_plug_bambu_h2d'',''on'')
+        %}{{ states(''input_number.vaerksted_temp_normal'') | float(18) }}{% elif
+        (now().weekday() < 5 and 16 <= now().hour < 22) or (now().weekday() >= 5 and
+        9 <= now().hour < 22) %}{{ states(''input_number.vaerksted_temp_normal'')
+        | float(18) }}{% else %}{{ states(''input_number.vaerksted_temp_nat'') | float(15)
+        }}{% endif %}'
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ sikkerhedsstop or temp is none or temp >= 22 }}
+
+          '
+      sequence:
+      - action: climate.turn_off
+        target:
+          entity_id: climate.vaerksted_termostat
+    - conditions:
+      - condition: template
+        value_template: '{{ frost or temp <= 12 }}
+
+          '
+      sequence:
+      - action: climate.set_temperature
+        target:
+          entity_id: climate.vaerksted_termostat
+        data:
+          temperature: 16
+      - action: climate.turn_on
+        target:
+          entity_id: climate.vaerksted_termostat
+    - conditions:
+      - condition: template
+        value_template: '{{ not fyring or not manuel }}'
+      sequence:
+      - action: climate.turn_off
+        target:
+          entity_id: climate.vaerksted_termostat
+    default:
+    - action: climate.set_temperature
+      target:
+        entity_id: climate.vaerksted_termostat
+      data:
+        temperature: '{{ setpunkt | float }}'
+    - action: climate.turn_on
+      target:
+        entity_id: climate.vaerksted_termostat
+  mode: restart

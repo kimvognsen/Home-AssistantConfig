@@ -156,6 +156,7 @@
                             "chamber_low_temperature": "چیمبر کم درجہ حرارت",
                             "chamber_overheat": "چیمبر اوور ہیٹ",
                             "communication_error": "رابطہ کی خرابی",
+                            "door_open": "دروازہ کھلا ہے",
                             "drain_blocked": "ڈرین بلاک",
                             "evaporation_tray_low_temperature": "ایواپریشن ٹرے کم درجہ حرارت",
                             "evaporation_tray_overheat": "ایواپریشن ٹرے اوور ہیٹ",
@@ -163,6 +164,8 @@
                             "firewall_sensor_fault": "فائر وال سینسر کی خرابی",
                             "gas_leak": "گیس لیک",
                             "heating_fault": "ہیٹنگ کی خرابی",
+                            "high_temperature": "زیادہ درجہ حرارت",
+                            "low_temperature": "کم درجہ حرارت",
                             "no_water": "پانی نہیں",
                             "ok": "اوکے",
                             "overflow": "اوور فلو",
@@ -354,6 +357,19 @@
                     }
                 }
             },
+            "fireplace": {
+                "name": "چمنی",
+                "state_attributes": {
+                    "preset_mode": {
+                        "state": {
+                            "low": "کم",
+                            "medium": "درمیانہ",
+                            "high": "زیادہ",
+                            "flame_only": "صرف شعلہ"
+                        }
+                    }
+                }
+            },
             "heater": {
                 "name": "ہیٹر",
                 "state_attributes": {
@@ -451,6 +467,7 @@
                             "medium": "درمیانہ",
                             "high": "زیادہ",
                             "strong": "مضبوط",
+                            "fresh": "تازه",
                             "displayoff": "ڈسپلے آف"
                         }
                     }
@@ -704,6 +721,13 @@
                     "slovak": "Slovenčina",
                     "thai": "ไทย",
                     "vietnamese": "Tiếng Việt",
+                    "english_au": "English (Australia)",
+                    "english_ca": "English (Canada)",
+                    "english_in": "English (India)",
+                    "english_us": "English (United States)",
+                    "french_ca": "Français (Canada)",
+                    "hindi": "हिंदी",
+                    "spanish_us": "Español (Estados Unidos)",
                     "off": "آف"
                 }
             },
@@ -724,7 +748,11 @@
                     "custom": "اپنی مرضی",
                     "mode_1": "موڈ 1",
                     "mode_2": "موڈ 2",
-                    "mode_3": "موڈ 3"
+                    "mode_3": "موڈ 3",
+                    "door": "دروازہ",
+                    "24h": "24 گھنٹے",
+                    "30m": "30 منٹ",
+                    "1m": "1 منٹ"
                 }
             },
             "mopping": {

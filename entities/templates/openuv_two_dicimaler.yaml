@@ -1,0 +1,15 @@
+---
+#
+#
+#
+#
+#
+#####
+# Sensor Template - to disibaler til OpenUv
+#####
+- sensor:
+    - name: "OpenUV to dicimaler"
+      availability: >-
+        {{ is_number(states('sensor.openuv_current_uv_index')) }}
+      state: >-
+        {{ '%.2f' | format(states('sensor.openuv_current_uv_index') | float(0)) }}

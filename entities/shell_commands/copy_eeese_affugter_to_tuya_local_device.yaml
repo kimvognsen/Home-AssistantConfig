@@ -1,0 +1,15 @@
+restore_eeese_luna: >-
+  sh -c '
+  src="/config/backup/eeese_luna_dehumidifier.yaml";
+  dst="/config/custom_components/tuya_local/devices/eeese_luna_dehumidifier.yaml";
+  if [ -f "$dst" ]; then
+    echo "EXISTS";
+  elif [ ! -s "$src" ]; then
+    echo "BACKUP_MISSING";
+    exit 1;
+  elif cp "$src" "$dst"; then
+    echo "RESTORED";
+  else
+    echo "COPY_FAILED";
+    exit 1;
+  fi'

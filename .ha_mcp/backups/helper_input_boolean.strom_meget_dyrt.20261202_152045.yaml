@@ -1,0 +1,11 @@
+# ha_mcp_backup
+schema_version: 1
+domain: helper_input_boolean
+entity_id: strom_meget_dyrt
+captured: '2026-12-02T15:20:45.147693+00:00'
+tool: ha_config_set_helper
+config:
+  id: strom_meget_dyrt
+  name: "Str\xF8m meget dyrt"
+  icon: mdi:cash-alert
+  registry_icon: null

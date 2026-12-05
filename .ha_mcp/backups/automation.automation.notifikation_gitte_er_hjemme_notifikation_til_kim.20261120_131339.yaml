@@ -1,0 +1,34 @@
+# ha_mcp_backup
+schema_version: 1
+domain: automation
+entity_id: automation.notifikation_gitte_er_hjemme_notifikation_til_kim
+captured: '2026-11-20T13:13:39.175390+00:00'
+tool: ha_config_set_automation
+config:
+  id: '1760530858428'
+  alias: Notifikation - Gitte er hjemme notifikation til Kim
+  description: Notigikation - Gitte er hjemme notifikation til Kim
+  triggers:
+  - entity_id:
+    - person.gitte_vognsen
+    to:
+    - home
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 30
+    trigger: state
+    from:
+    - not_home
+  conditions:
+  - condition: time
+    after: '10:00:00'
+    before: 00:01:00
+  actions:
+  - action: notify.send_message
+    metadata: {}
+    target:
+      entity_id: notify.kims_mobiltelefon
+    data:
+      message: Gitte er hjemme <3
+  mode: single

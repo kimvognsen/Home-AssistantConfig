@@ -1,17 +1,19 @@
 
 
 from ..global_variables     import GlobalVariables as Gb
-from ..const                import (NOTIFY, EVLOG_NOTICE, NEXT_UPDATE, DEVICE_TYPES,
-                                    CRLF_DOT, CRLF, NBSP6, NL3D, RED_X, YELLOW_ALERT, RARROW,
-                                    CONF_IC3_DEVICENAME, CONF_MOBILE_APP_DEVICE)
+from ..const                import (NOTIFY, EVLOG_NOTICE, DEVICE_TYPES, DEVICE_TRACKER, )
+from ..const_config         import (NEXT_UPDATE, CONF_IC3_DEVICENAME, CONF_MOBILE_APP_DEVICE, )
+from ..const_char           import (CRLF_DOT, CRLF, NBSP6, NL3D, RED_X, GREEN_ALERT, RARROW, )
 from ..utils.utils          import (instr, is_empty, list_add, list_to_str, )
 from ..utils                import  file_io
 from ..utils.messaging      import (post_event, post_alert, post_error_msg, post_greenbar_msg,
-                                    log_info_msg, log_exception, log_data, log_debug_msg,
-                                    log_data_unfiltered, _evlog, _log, )
+                                    log_info_msg, log_exception, log_debug_msg,
+                                    _evlog, _log, )
+from ..utils.rawdata_logging import (log_data, log_data_unfiltered, )
 from ..utils.time_util      import (secs_to_time, secs_since, mins_since, secs_to_time, format_time_age,
                                     format_timer, time_now_secs)
 from homeassistant.helpers  import  entity_registry as er, device_registry as dr
+from homeassistant.const    import  CONF_WEBHOOK_ID
 
 import json
 # from homeassistant.components import ios
@@ -34,40 +36,50 @@ PUSH_URL = "https://ios-push.home-assistant.io/push"
 #
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 def get_entity_registry_mobile_app_devices():
+    '''
+    Get the mobile_app device_tracker entities and the sensors that belong to them.
+
+    HA links all of a mobile_app registration's entities through its config entry. The
+    sensor unique_id is '<webhook_id>_<sensor_id>' (mobile_app/webhook.py _gen_unique_id).
+    The sensors are found with an exact unique_id lookup so a sensor from another
+    registration (old add/delete/add of the app) or another sensor with a similar
+    name (watch_battery_level, volume_level_alarm) is never selected.
+    '''
     Gb.mobapp_id_by_mobapp_dname      = {}
     Gb.mobapp_dname_by_mobapp_id      = {}
+    Gb.mobapp_id_by_disabled_mobapp_dname = {}
+    Gb.mobapp_dname_by_webhook_id     = {}
     Gb.device_info_by_mobapp_dname    = {}  # [mobapp_fname, raw_model, model, model_display_name]
                                             # ['Gary-iPhone (MobApp), iPhone15,2', 'iPhone', 'iPhone 14 Pro']
     Gb.last_updt_trig_by_mobapp_dname = {}
     Gb.mobile_app_notify_devicename   = []
     Gb.battery_level_sensors_by_mobapp_dname = {}
     Gb.battery_state_sensors_by_mobapp_dname = {}
+    Gb.disabled_sensors_by_mobapp_dname      = {}
+    Gb.mobapp_dnames_watchos                 = []
 
     device_registry = dr.async_get(Gb.hass)
+    entity_registry = er.async_get(Gb.hass)
 
     try:
-        entity_reg_data = file_io.read_json_file(Gb.entity_registry_file)
-        mobile_app_entities = [x for x in entity_reg_data['data']['entities']
-                                    if x['platform'] == 'mobile_app']
-        dev_trkr_entities = [x for x in mobile_app_entities
-                                if x['entity_id'].startswith('device_tracker')]
+        dev_trkr_entities = [entity for entity in entity_registry.entities.values()
+                                if (entity.platform == 'mobile_app'
+                                        and entity.domain == 'device_tracker')]
 
         for dev_trkr_entity in dev_trkr_entities:
-            if 'device_id' not in dev_trkr_entity: continue
+            if dev_trkr_entity.device_id is None: continue
 
-            mobapp_dname = dev_trkr_entity['entity_id'].replace('device_tracker.', '')
-            dup_cnt = 1
-            while mobapp_dname in Gb.mobapp_id_by_mobapp_dname:
-                dup_cnt += 1
-                mobapp_dname = f"{mobapp_dname} ({dup_cnt})"
-            if dup_cnt > 1:
-                alert_msg = (f"Duplicate Mobile App devices in Entity Registry for "
-                            f"{dev_trkr_entity['entity_id']}")
-                post_greenbar_msg(alert_msg)
+            mobapp_dname = dev_trkr_entity.entity_id.replace('device_tracker.', '')
+            device_id    = dev_trkr_entity.device_id
 
+            # Disabled device_trackers are kept so the error can say it is disabled
+            # instead of not found. They are not in the config_flow selection list.
+            if dev_trkr_entity.disabled_by:
+                Gb.mobapp_id_by_disabled_mobapp_dname[mobapp_dname] = device_id
+                continue
 
             raw_model = 'Unknown'
-            device_id = dev_trkr_entity['device_id']
+            device_reg_data = None
             try:
                 # Get raw_model from HA device_registry
                 device_reg_data = device_registry.async_get(device_id)
@@ -82,36 +94,60 @@ def get_entity_registry_mobile_app_devices():
                 pass
 
             model_display_name = Gb.model_display_name_by_raw_model.get(raw_model, raw_model)
-            Gb.mobapp_id_by_mobapp_dname[mobapp_dname] = dev_trkr_entity['device_id']
-            Gb.mobapp_dname_by_mobapp_id[dev_trkr_entity['device_id']] = mobapp_dname
+            Gb.mobapp_id_by_mobapp_dname[mobapp_dname] = device_id
+            Gb.mobapp_dname_by_mobapp_id[device_id] = mobapp_dname
 
             _device_types = [_device_type for _device_type in DEVICE_TYPES
                                         if (instr(raw_model, _device_type)
-                                                or instr(dev_trkr_entity['name'], _device_type)
-                                                or instr(dev_trkr_entity['original_name'], _device_type))]
+                                                or instr(dev_trkr_entity.name, _device_type)
+                                                or instr(dev_trkr_entity.original_name, _device_type))]
             device_type = _device_types[0] if _device_types else raw_model
 
-            mobapp_fname = dev_trkr_entity['name'] or dev_trkr_entity['original_name']
+            # Use the name HA displays. A renamed device only changes the device's
+            # name_by_user and the entity's friendly_name. The entity's original_name
+            # keeps the name the app registered with (Lillian-iPhone-app Apple Watch).
+            # The entity's name may be '' instead of None.
+            dev_trkr_state = Gb.hass.states.get(dev_trkr_entity.entity_id)
+            mobapp_fname = ((dev_trkr_state and dev_trkr_state.attributes.get('friendly_name'))
+                                or (device_reg_data and device_reg_data.name_by_user)
+                                or dev_trkr_entity.name
+                                or dev_trkr_entity.original_name
+                                or mobapp_dname)
             Gb.device_info_by_mobapp_dname[mobapp_dname] = \
                     [mobapp_fname, raw_model, device_type, model_display_name]    # Gary-iPhone, iPhone15,2; iPhone; iPhone 14 Pro
 
             log_title = (f"MobApp entity_registry entry - <{mobapp_dname}>)")
-            log_data(log_title, dev_trkr_entity, is_log_level_rawdata=True)
+            log_data(log_title, dev_trkr_entity.as_partial_dict, is_log_level_rawdata=True)
 
-        last_updt_trigger_sensors = _extract_mobile_app_entities(mobile_app_entities, '_last_update_trigger')
-        battery_level_sensors     = _extract_mobile_app_entities(mobile_app_entities, '_battery_level')
-        battery_state_sensors     = _extract_mobile_app_entities(mobile_app_entities, '_battery_state')
+            config_entry = Gb.hass.config_entries.async_get_entry(dev_trkr_entity.config_entry_id)
+            if config_entry is None or CONF_WEBHOOK_ID not in config_entry.data:
+                continue
 
-        Gb.last_updt_trig_by_mobapp_dname        = _extract_sensor_entities(last_updt_trigger_sensors)
-        Gb.battery_level_sensors_by_mobapp_dname = _extract_sensor_entities(battery_level_sensors)
-        Gb.battery_state_sensors_by_mobapp_dname = _extract_sensor_entities(battery_state_sensors)
+            webhook_id = config_entry.data[CONF_WEBHOOK_ID]
+            Gb.mobapp_dname_by_webhook_id[webhook_id] = mobapp_dname
+
+            # The watchOS app does not have a last_update_trigger sensor or a notify service
+            if (config_entry.data.get('os_name') == 'watchOS'
+                    or instr(config_entry.data.get('app_id', ''), 'watchkitapp')):
+                list_add(Gb.mobapp_dnames_watchos, mobapp_dname)
+
+            # iOS-last_update_trigger, Android-last_update
+            _set_mobapp_sensor(entity_registry, mobapp_dname, webhook_id,
+                                Gb.last_updt_trig_by_mobapp_dname, ['last_update_trigger', 'last_update'])
+            _set_mobapp_sensor(entity_registry, mobapp_dname, webhook_id,
+                                Gb.battery_level_sensors_by_mobapp_dname, ['battery_level'])
+            _set_mobapp_sensor(entity_registry, mobapp_dname, webhook_id,
+                                Gb.battery_state_sensors_by_mobapp_dname, ['battery_state'])
 
         Gb.startup_lists['Gb.mobapp_id_by_mobapp_dname'] = {k: v for k, v in Gb.mobapp_id_by_mobapp_dname.items()}
         Gb.startup_lists['Gb.mobapp_dname_by_mobapp_id'] = {k: v for k, v in Gb.mobapp_dname_by_mobapp_id.items()}
+        Gb.startup_lists['Gb.mobapp_id_by_disabled_mobapp_dname']    = Gb.mobapp_id_by_disabled_mobapp_dname
         Gb.startup_lists['Gb.device_info_by_mobapp_dname']           = Gb.device_info_by_mobapp_dname
         Gb.startup_lists['Gb.last_updt_trig_by_mobapp_dname']        = Gb.last_updt_trig_by_mobapp_dname
         Gb.startup_lists['Gb.battery_level_sensors_by_mobapp_dname'] = Gb.battery_level_sensors_by_mobapp_dname
         Gb.startup_lists['Gb.battery_state_sensors_by_mobapp_dname'] = Gb.battery_state_sensors_by_mobapp_dname
+        Gb.startup_lists['Gb.disabled_sensors_by_mobapp_dname']      = Gb.disabled_sensors_by_mobapp_dname
+        Gb.startup_lists['Gb.mobapp_dnames_watchos']                 = Gb.mobapp_dnames_watchos
 
     except Exception as err:
         log_exception(err)
@@ -119,46 +155,26 @@ def get_entity_registry_mobile_app_devices():
     return
 
 #-----------------------------------------------------------------------------------------------------
-def _extract_mobile_app_entities(mobile_app_entities, entity_name):
+def _set_mobapp_sensor(entity_registry, mobapp_dname, webhook_id, sensors_by_mobapp_dname, sensor_ids):
     '''
-    Extract mobile_app entities fields (dictionary) for the specific type
-    of entity (_last_update_trigger, _battery_state
+    Find the mobapp device's sensor using its unique_id (<webhook_id>_<sensor_id>) and add
+    it to the sensors_by_mobapp_dname dictionary. A disabled sensor is added to
+    Gb.disabled_sensors_by_mobapp_dname[mobapp_dname][sensor_ids[0]] instead.
 
-    Return - A list of the mobile_app entities
+    Example: Gb.battery_level_sensors_by_mobapp_dname['gary_iphone_app'] = 'sensor.gary_iphone_app_battery_level'
     '''
-    return [x   for x in mobile_app_entities
-                if instr(x['unique_id'], entity_name)]
+    for sensor_id in sensor_ids:
+        entity_id = entity_registry.async_get_entity_id('sensor', 'mobile_app',
+                                                        f"{webhook_id}_{sensor_id}")
+        if entity_id is None:
+            continue
 
-#-----------------------------------------------------------------------------------------------------
-def _extract_sensor_entities(sensor_entities):
-    '''
-    Cycle through all of the sensor_entities (Ex. all last_updt_trigger_sensors) and
-    select the ones with device_ids that are Mobile App devices.
+        if entity_registry.async_get(entity_id).disabled_by:
+            Gb.disabled_sensors_by_mobapp_dname.setdefault(mobapp_dname, {})[sensor_ids[0]] = entity_id
+            continue
 
-    Example: {'gary_iphone_app': 'gary_iphone_app_last_update_trigger',
-                'gary_ipad_2': 'gary_ipad_last_update_trigger'}}
-
-    Return - A dictionary of the sensor entity for the specific mobapp device
-    '''
-    return  {Gb.mobapp_dname_by_mobapp_id[sensor['device_id']]: _entity_name_disabled_by(sensor)
-                                for sensor in sensor_entities
-                                if sensor['device_id'] in Gb.mobapp_dname_by_mobapp_id}
-
-#-----------------------------------------------------------------------------------------------------
-def _entity_name(entity_id):
-    return entity_id.replace('sensor.', '')
-
-def x_entity_name_disabled_by(sensor):
-    disabled_prefix = ''    if sensor['disabled_by'] is None \
-                            else f"{RED_X}DISABLED SENSOR{CRLF}{NBSP6}{NBSP6}{NBSP6}"
-
-    return f"{disabled_prefix}{sensor['entity_id'].replace('sensor.', '')}"
-
-def _entity_name_disabled_by(sensor):
-    if sensor['disabled_by']:
-        list_add(Gb.mobapp_fnames_disabled, sensor['device_id'])
-
-    return sensor['entity_id'].replace('sensor.', '')
+        sensors_by_mobapp_dname[mobapp_dname] = entity_id
+        return
 
 #-----------------------------------------------------------------------------------------------------
 def _get_mobile_app_notify_devices():
@@ -172,7 +188,13 @@ def _get_mobile_app_notify_devices():
         'Gary-iPad-app': '7f8496d4c94b958b7d091e5438353ac5795323b1b261815b4573f690f1b7b7ff'}
 
     '''
-    mobapp_notify_service = Gb.hass.data['mobile_app']['notify']
+    # The mobile_app Integration sets up it's notify platform in a separate task that HA
+    # does not wait for, so it may not be there yet when iCloud3 is starting
+    mobapp_notify_service = Gb.hass.data.get('mobile_app', {}).get('notify')
+    if mobapp_notify_service is None:
+        log_info_msg("Mobile App Notify Service has not been set up yet. iCloud3 will retry later.")
+        return {}
+
     notify_targets = mobapp_notify_service.registered_targets
     mobapp_fname_targets = mobapp_notify_service.targets
     Gb.mobile_app_notify_devicenames = list(mobapp_fname_targets.keys())
@@ -181,98 +203,6 @@ def _get_mobile_app_notify_devices():
         log_info_msg("Mobile App Notify Service has not been set up yet. iCloud3 will retry later.")
 
     return mobapp_fname_targets
-
-#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-#
-#   GET MOBILE APP DEVICE FNAME
-#
-#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-
-def get_mobile_app_integration_device_info(ha_started_check=False):
-    '''
-    Check to see if the Mobile App Integration is installed.
-        - If it is, set the Device.conf_mobapp_fname to the value in the Mobile App Integration
-        - If it is not, a temporary name will be assigned for display in Stage 4 and this will
-            be rechedked when ha has finished loading.
-
-    {'d7f4264ab72046285ca92c0946f381e167a6ba13292eef17d4f60a4bf0bd654c':
-    DeviceEntry(area_id=None, config_entries={'ad5c8f66b14fda011107827b383d4757'},
-    configuration_url=None, connections=set(), disabled_by=None, entry_type=None,
-    hw_version=None, id='93e3d6b65eb05072dcb590b46c02d920',
-    identifiers={('mobile_app', '1A9EAFA3-2448-4F37-B069-3B3A1324EFC5')},
-    manufacturer='Apple', model='iPad8,9', name_by_user='Gary-iPad-app',
-    name='Gary-iPad', serial_number=None, suggested_area=None, sw_version='17.2',
-    via_device_id=None, is_new=False),
-    '''
-    try:
-        return
-        #if Gb.conf_data_source_MOBAPP is False:
-        #    return True
-
-        if 'mobile_app' in Gb.hass.data:
-            Gb.MobileApp_data  = Gb.hass.data['mobile_app']
-            mobile_app_devices = Gb.MobileApp_data.get('devices', {})
-
-            Gb.MobileApp_device_fnames      = []
-            Gb.MobileApp_fnames_x_mobapp_id = {}
-            Gb.MobileApp_fnames_disabled    = []
-            for device_id, device_entry in mobile_app_devices.items():
-                if device_entry.disabled_by is None:
-                    list_add(Gb.MobileApp_device_fnames, device_entry.name_by_user)
-                    list_add(Gb.MobileApp_device_fnames, device_entry.name)
-                    Gb.MobileApp_fnames_x_mobapp_id[device_entry.id] = device_entry.name_by_user or device_entry.name
-                    Gb.MobileApp_fnames_x_mobapp_id[device_entry.name]         = device_entry.id
-                    Gb.MobileApp_fnames_x_mobapp_id[device_entry.name_by_user] = device_entry.id
-                else:
-                    list_add(Gb.MobileApp_fnames_disabled, device_entry.id)
-                    list_add(Gb.MobileApp_fnames_disabled, device_entry.name)
-                    list_add(Gb.MobileApp_fnames_disabled, device_entry.name_by_user)
-
-            if Gb.MobileApp_device_fnames:
-                ha_started_check = True
-                log_debug_msg(  f"Mobile App Integration Started-True"
-                                f"Devices-{list_to_str(Gb.MobileApp_device_fnames)}")
-
-        Gb.startup_lists['Gb.MobileApp_device_fnames']   = Gb.MobileApp_device_fnames
-        Gb.startup_lists['Gb.MobileApp_fnames_disabled'] = Gb.MobileApp_fnames_disabled
-        Gb.startup_lists['Gb.MobileApp_fnames_x_mobapp_id'] = \
-                            {k: v for k, v in Gb.MobileApp_fnames_x_mobapp_id.items()}
-
-        if len(Gb.MobileApp_device_fnames) == Gb.conf_mobapp_device_cnt:
-            return True
-
-        if len(Gb.MobileApp_device_fnames) == 0:
-            msg = f"Mobile App Integration Started-False > Temporary names assigned. "
-            if ha_started_check is False:
-                msg += f"Will recheck after HA is started"
-            post_event(msg)
-            return
-
-        post_event(f"Mobile App Integration Started-True")
-
-        # Cycle thru conf_devices and update the Device's mobapp_fname
-        mobapp_fname_update_msg = ''
-
-        for conf_device in Gb.conf_devices:
-            conf_mobapp_dname = conf_device[CONF_MOBILE_APP_DEVICE]
-            if conf_mobapp_dname == 'None':
-                continue
-
-            Device = Gb.Devices_by_devicename[conf_device[CONF_IC3_DEVICENAME]]
-            mobapp_id = Gb.mobapp_id_by_mobapp_dname.get(conf_mobapp_dname)
-            if mobapp_id:
-                if Device.conf_mobapp_fname != '':
-                    mobapp_fname_update_msg += (f"{CRLF_DOT}{Device.fname} > "
-                                                f"{Device.conf_mobapp_fname}{RARROW}"
-                                                f"{Gb.MobileApp_fnames_x_mobapp_id[mobapp_id]}")
-                Device.conf_mobapp_fname = Gb.MobileApp_fnames_x_mobapp_id[mobapp_id]
-
-        if mobapp_fname_update_msg:
-            post_event(f"Mobile App Integration Name Assigned >{mobapp_fname_update_msg}")
-
-    except Exception as err:
-        log_exception(err)
-        return False
 
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 #
@@ -299,22 +229,33 @@ def setup_notify_service_name_for_mobapp_devices(post_evlog_msg=False):
     # Cycle thru the ha notify names and match them up with a device. This function runs
     # while iC3 is starting and again when ha has started. HA may run iC3 before
     # 'notify.mobile_app' so running again when ha has started makes sure they are set up.
-    for mobapp_fname, mobapp_id in notify_devices.items():
+    #
+    # The notify targets are {device_name: webhook_id} from the mobile_app config entry. HA
+    # names the service 'mobile_app_<slugify(device_name)>' (notify/legacy.py). The webhook_id
+    # is the same config entry as the device_tracker so they are matched on it, not by name.
+    if Gb.conf_data_source_MOBAPP is False:
+        return
+
+    for mobapp_fname, webhook_id in notify_devices.items():
+        mobapp_dname = Gb.mobapp_dname_by_webhook_id.get(webhook_id)
+        if mobapp_dname is None:
+            continue
+
         notify_devicename = slugify(mobapp_fname)
-        Gb.mobapp_fnames_by_mobapp_id[mobapp_id] = mobapp_fname
+        mobapp_id = Gb.mobapp_id_by_mobapp_dname.get(mobapp_dname)
+        if mobapp_id:
+            Gb.mobapp_fnames_by_mobapp_id[mobapp_id] = mobapp_fname
 
         for devicename, Device in Gb.Devices_by_devicename.items():
             if (Device.is_mobapp_monitored is False
-                    or Gb.conf_data_source_MOBAPP is False):
-                    # or Device.mobapp[NOTIFY] != ''):
+                    or Device.mobapp[DEVICE_TRACKER] != f"device_tracker.{mobapp_dname}"):
                 continue
 
-            if instr(notify_devicename, devicename) or instr(devicename, notify_devicename):
-                Device.conf_mobapp_fname = mobapp_fname
-                Device.mobapp[NOTIFY] = f"mobile_app_{notify_devicename}"
-                setup_msg+=(f"{CRLF_DOT}{Device.devicename_fname}{RARROW}"
-                            f"{mobapp_fname} ({notify_devicename})")
-                break
+            Device.conf_mobapp_fname = mobapp_fname
+            Device.mobapp[NOTIFY] = f"mobile_app_{notify_devicename}"
+            setup_msg+=(f"{CRLF_DOT}{Device.devicename_fname}{RARROW}"
+                        f"{mobapp_fname} ({notify_devicename})")
+            break
 
     if setup_msg and post_evlog_msg:
         post_event(f"Delayed MobApp Notifications Setup Completed > {setup_msg}")
@@ -336,7 +277,7 @@ def send_message_to_device(Device, service_data):
     '''
     try:
         if Device.mobapp[NOTIFY] == '':
-            return
+            return False
 
         if service_data.get('message') != "request_location_update":
             post_event(Device,
@@ -360,16 +301,49 @@ def send_message_to_device(Device, service_data):
 
     return False
 
+#--------------------------------------------------------------------
+def test_send_message_to_devices():
+    '''
+    Send a message to the device. An example message is
+    '''
+    # service_data = {
+    #         "title": "iCloud3/MobApp Message Test",
+    #         "message": "Push message text",
+    #         "data": {"subtitle": "Stationary Zone Exit "\
+    #             "Trigger was not received"}}
+
+    message = {
+        "title": "iCloud3/MobApp Message Test",
+        "message": "Push message text",
+        "data": {
+            "subtitle": "Subtitle goes here",
+            "subject": "Subject for long text"
+        }
+    }
+
+    for Device in Gb.Devices:
+        if Device.mobapp.get(NOTIFY, '') == '': continue
+
+        message['data']['subtitle'] = f"Sent to-{Device}"
+        sent_ok = send_message_to_device(Device, message)
+        post_alert( f"TEST MOBAPP NOTIFY-{Device}, Sent-{sent_ok}, "
+                    f"{CRLF_DOT}To-{Device.mobapp.get(NOTIFY)}")
+
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 #
 #   Using the mobapp tracking method or iCloud is disabled
 #   Trigger the mobapp to send a location request transaction
 #
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-def request_location(Device, is_alive_check=False, force_request=False):
+def request_location(Device, is_alive_check=False, force_request=False, user_request=False):
     '''
     Send location request to phone. Check to see if one has been sent but not responded to
     and, if true, set interval based on the retry count.
+
+    user_request:
+        True - Requested from the EvLog > Actions > Locate from Mobile App. The response
+        is used even if the device has not moved (mobapp_data_handler). A tracking request
+        is used that way only when the MobApp is the only location data source.
     '''
 
     if (Gb.used_data_source_MOBAPP is False
@@ -420,6 +394,11 @@ def request_location(Device, is_alive_check=False, force_request=False):
             Device.mobapp_request_loc_last_secs = Gb.this_update_secs
             Device.mobapp_request_loc_sent_secs = Gb.this_update_secs
             Device.write_ha_sensor_state(NEXT_UPDATE, 'LOC RQSTD')
+
+            if (user_request
+                    or (is_alive_check is False
+                        and Device.is_data_source_ICLOUD is False)):
+                Device.mobapp_request_loc_pending_secs = time_now_secs()
         else:
             Device.mobapp_request_loc_last_secs = 0
             Device.mobapp_request_loc_sent_secs = 0
@@ -432,14 +411,15 @@ def request_location(Device, is_alive_check=False, force_request=False):
         post_error_msg(devicename, error_msg)
 
 #-----------------------------------------------------------------------------------------------------
-def request_sensor_update(Device):
-    '''
-    Request the mobapp to update it's sensors
-    '''
-    #if mins_since(Device.mobapp_request_sensor_update_secs) > 15:
-    Device.mobapp_request_sensor_update_secs = time_now_secs()
+# UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+# def request_sensor_update(Device):
+#     '''
+#     Request the mobapp to update it's sensors
+#     '''
+#     #if mins_since(Device.mobapp_request_sensor_update_secs) > 15:
+#     Device.mobapp_request_sensor_update_secs = time_now_secs()
 
-    message = {"message": "command_update_sensors"}
-    message_sent_ok = send_message_to_device(Device, message)
+#     message = {"message": "command_update_sensors"}
+#     message_sent_ok = send_message_to_device(Device, message)
 
-    return message_sent_ok
+#     return message_sent_ok

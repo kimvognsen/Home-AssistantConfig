@@ -1,0 +1,22 @@
+# ha_mcp_backup
+schema_version: 1
+domain: entity
+entity_id: fan.luna_dehumidifier_eeese_air_care
+captured: '2026-11-16T20:59:12.622426+00:00'
+tool: ha_set_entity
+config:
+  id: e846dae411d9c2b9f1d34ac9a0382df5
+  entity_id: fan.luna_dehumidifier_eeese_air_care
+  name: null
+  icon: null
+  area_id: null
+  device_class: null
+  aliases:
+  - null
+  labels: []
+  categories: {}
+  hidden_by: null
+  disabled_by: null
+  options:
+    conversation:
+      should_expose: true

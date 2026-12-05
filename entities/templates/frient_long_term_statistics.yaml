@@ -1,0 +1,35 @@
+---
+#
+# Frient Long Term Statistics
+# Midlertidigt deaktiveret 05-12-2026
+# Afventer gennemgang af afhængigheder og energistatistik.
+[]
+#
+#
+#
+#
+#####
+# Sensor Template - Energy use Daily Offpeak Cost
+#####
+#gammel sensor
+#  - sensor: 
+#    - name: "Frient Long Term Statistics"
+#      unit_of_measurement: kWh
+#      state: "{{ states('sensor.frient_energiforbrug_total_power') }}"
+#      attributes: 
+#        device_class: energy
+#        state_class: measurement
+#        last_reset: "{{ state_attr('sensor.frient_energiforbrug_total_power', 'metering_date') }}"
+# gammel sensor
+
+#- sensor:
+#    - name: "Frient Long Term Statistics"
+#      device_class: energy
+#      state_class: total_increasing
+#      unit_of_measurement: "kWh"
+#
+#      availability: >-
+#        {{ is_number(states('sensor.frient_energiforbrug_total_power')) }}
+#
+#      state: >-
+#        {{ states('sensor.frient_energiforbrug_total_power') | float(none) }}

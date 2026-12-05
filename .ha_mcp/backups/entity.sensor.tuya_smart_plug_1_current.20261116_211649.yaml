@@ -1,0 +1,27 @@
+# ha_mcp_backup
+schema_version: 1
+domain: entity
+entity_id: sensor.tuya_smart_plug_1_current
+captured: '2026-11-16T21:16:49.106404+00:00'
+tool: ha_set_entity
+config:
+  id: ec71ddac77c23f54e88fdf0479934aa9
+  entity_id: sensor.tuya_smart_plug_1_current
+  name: null
+  icon: null
+  area_id: null
+  device_class: null
+  aliases:
+  - null
+  labels: []
+  categories: {}
+  hidden_by: null
+  disabled_by: null
+  options:
+    conversation:
+      should_expose: false
+    sensor.private:
+      suggested_unit_of_measurement: A
+    sensor:
+      display_precision: null
+      suggested_display_precision: 2

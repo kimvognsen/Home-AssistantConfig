@@ -3,30 +3,30 @@
 from .global_variables  import GlobalVariables as Gb
 from .const             import (DOMAIN, PLATFORM_DEVICE_TRACKER,ICLOUD3,
                                 DISTANCE_TO_DEVICES,
-                                NOT_SET, HOME, RARROW,
+                                NOT_SET, HOME,
                                 DEVICE_TYPE_ICONS,
-                                BLANK_SENSOR_FIELD, DEVICE_TRACKER_STATE,
+                                DEVICE_TRACKER_STATE,
                                 INACTIVE,
                                 NAME, FNAME, PICTURE, ICON, ALERT,
-                                DEVICE_TRACKER, LATITUDE, LONGITUDE, GPS, LOCATION_SOURCE, TRIGGER,
-                                ZONE, ZONE_DATETIME,  LAST_ZONE, FROM_ZONE, ZONE_FNAME,
+                                DEVICE_TRACKER, LATITUDE, LONGITUDE, GPS, LOCATION_SOURCE,
+                                FROM_ZONE,
                                 NOT_HOME_ZONES,
-                                BATTERY,
-                                MAX_DISTANCE, CALC_DISTANCE, WAZE_DISTANCE,
-                                HOME_DISTANCE, ZONE_DISTANCE,
+                                MAX_DISTANCE,
                                 DEVICE_STATUS,
-                                LAST_UPDATE, LAST_UPDATE_DATETIME, WENT_3KM,
-                                NEXT_UPDATE, NEXT_UPDATE_DATETIME,
-                                LOCATED, LAST_LOCATED, LAST_LOCATED_SECS, LAST_LOCATED_DATETIME,
-                                GPS_ACCURACY, ALTITUDE, VERT_ACCURACY,
-                                CONF_DEVICE_TYPE, CONF_RAW_MODEL, CONF_MODEL, CONF_MODEL_DISPLAY_NAME,
-                                CONF_TRACKING_MODE,
-                                CONF_IC3_DEVICENAME,
-                                )
+                                LAST_UPDATE_DATETIME, WENT_3KM,
+                                NEXT_UPDATE_DATETIME,
+                                LAST_LOCATED_SECS, LAST_LOCATED_DATETIME,
+                                VERT_ACCURACY, )
+from .const_config      import (TRIGGER, ZONE, ZONE_DATETIME, LAST_ZONE, ZONE_FNAME, BATTERY,
+                                CALC_DISTANCE, WAZE_DISTANCE, HOME_DISTANCE, ZONE_DISTANCE,
+                                LAST_UPDATE, NEXT_UPDATE, LOCATED, LAST_LOCATED, GPS_ACCURACY,
+                                ALTITUDE, CONF_DEVICE_TYPE, CONF_RAW_MODEL, CONF_MODEL,
+                                CONF_MODEL_DISPLAY_NAME, CONF_TRACKING_MODE, CONF_IC3_DEVICENAME, )
+from .const_char        import (RARROW, BLANK_SENSOR_FIELD, )
 
 from .utils.utils       import (instr, is_number, is_statzone, zone_dname, is_empty, list_to_str,
                                 is_running_in_event_loop, )
-from .utils.messaging   import (post_event, post_monitor_msg,
+from .utils.messaging   import (post_event,
                                 log_info_msg, log_debug_msg, log_error_msg, log_exception,
                                 log_exception_HA, log_info_msg_HA, log_stack, log_warning_msg_HA,
                                 _evlog, _log, )
@@ -114,14 +114,11 @@ async def async_create_Device_Tracker_objects():
                     or conf_device[CONF_TRACKING_MODE] == INACTIVE):
                 continue
 
-            if _DeviceTracker := Gb.DeviceTrackers_by_devicename.get(devicename):
-                post_monitor_msg(f"NOT ADDED DeviceTracker, Already Exists > "
-                                    f"{devicename}{RARROW}{_DeviceTracker}")
+            if Gb.DeviceTrackers_by_devicename.get(devicename):
                 continue
 
             DeviceTracker = iCloud3_DeviceTracker(devicename, conf_device)
 
-            post_monitor_msg(f"ADD DeviceTracker > {devicename}{RARROW}{DeviceTracker}")
             Gb.DeviceTrackers_by_devicename[devicename] = DeviceTracker
             DeviceTrackersToAdd.append(DeviceTracker)
 
@@ -148,7 +145,6 @@ async def async_create_Device_Tracker_objects():
                                         _DeviceTracker._attr_unique_id,
                                         _DeviceTracker.entity_id_base)
 
-            post_monitor_msg(f"ADD DeviceTrackers to HA-{len(DeviceTrackersToAdd)}")
             Gb.async_add_entities_device_tracker(DeviceTrackersToAdd, True)
 
             # HA created the device registry item for the new device_trackers, pick up
@@ -485,7 +481,8 @@ class iCloud3_DeviceTracker(TrackerEntity):
 
         return DeviceInfo(  identifiers  = {(DOMAIN, self.devicename)},
                             manufacturer = "Apple",
-                            model        = self.raw_model,
+                            model        = self.model_display_name or self.raw_model,
+                            model_id     = self.raw_model or None,
                             name         = self.device_fname,
                         )
                             # name         = f"{self.device_fname} ({self.devicename})",
@@ -518,10 +515,10 @@ class iCloud3_DeviceTracker(TrackerEntity):
 
             if self.Device:
                 if self.Device.AppleAcct:
-                    extra_attrs['apple_account'] = self.Device.AppleAcct.account_owner_username
+                    extra_attrs['apple_account'] = self.Device.AppleAcct.account_owner_apple_id
                 else:
                     extra_attrs['apple_account'] = 'None'
-                if self.Device.mobapp[DEVICE_TRACKER]:
+                if self.Device.is_mobapp_device_used:
                     extra_attrs['mobile_app'] = self.Device.mobapp[DEVICE_TRACKER]
                 else:
                     extra_attrs['mobile_app'] = 'None'
@@ -619,23 +616,24 @@ class iCloud3_DeviceTracker(TrackerEntity):
         return sensor_value
 
 #-------------------------------------------------------------------------------------------
-    def _get_attribute_value(self, attribute):
-        '''
-        Get the attribute value from Device's attributes
-        '''
-        try:
-            if self.Device is None:
-                return 0
+    # UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+    # def _get_attribute_value(self, attribute):
+    #     '''
+    #     Get the attribute value from Device's attributes
+    #     '''
+    #     try:
+    #         if self.Device is None:
+    #             return 0
 
-            attr_value = self.Device.attrs.get(attribute, None)
+    #         attr_value = self.Device.attrs.get(attribute, None)
 
-            if attr_value is None or attr_value.strip() == '' or attr_value == NOT_SET:
-                attr_value = 0
+    #         if attr_value is None or attr_value.strip() == '' or attr_value == NOT_SET:
+    #             attr_value = 0
 
-        except:
-            attr_value = 0
+    #     except:
+    #         attr_value = 0
 
-        return attr_value
+    #     return attr_value
 
 #-------------------------------------------------------------------------------------------
     def update_entity_attribute(self, new_fname=None, area_id=None, removing_device=False):
@@ -758,8 +756,8 @@ class iCloud3_DeviceTracker(TrackerEntity):
         device_tracker.lillian_ipad_lillian_ipad_lillian_ipad --> device_tracker.lillian_ipad
         '''
 
-        if er_util.is_entity_available(self.entity_id_base) is False:
-            er_util.remove_sensor(self.entity_id_base)
+        if er_util.free_entity_id(self.entity_id_base) is False:
+            return
 
         er_util.change_entity_id(self.ha_entity_id, self.entity_id_base)
 

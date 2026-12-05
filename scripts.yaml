@@ -139,3 +139,41 @@ send_billede_til_mobil_nar_det_ringer_pa_doren:
       data:
         image: /local/snapshot/snapshot_thecloud_ip_kamera_indkorsels.jpg
   mode: restart
+tuya_local_gendan_eeese_luna:
+  alias: Tuya Local – Gendan eeese Luna-profil
+  description: Kontrollerer og gendanner manglende profil uden overskrivning eller
+    genstart.
+  mode: single
+  sequence:
+  - condition: template
+    value_template: '{{ state_attr(''update.tuya_local_update'',''in_progress'') ==
+      false }}'
+  - action: shell_command.restore_eeese_luna
+    response_variable: resultat
+    continue_on_error: true
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ resultat is defined and resultat.returncode == 0 and resultat.stdout
+          | trim == ''RESTORED'' }}'
+      sequence:
+      - action: notify.send_message
+        target:
+          entity_id: notify.kims_mobiltelefon
+        data:
+          title: Tuya Local – eeese Luna
+          message: Enhedsprofilen er gendannet. Genstart HA manuelt, når det passer.
+    - conditions:
+      - condition: template
+        value_template: '{{ resultat is defined and resultat.returncode == 0 and resultat.stdout
+          | trim == ''EXISTS'' }}'
+      sequence:
+      - stop: Profilen findes allerede
+    default:
+    - action: notify.send_message
+      target:
+        entity_id: notify.kims_mobiltelefon
+      data:
+        title: Tuya Local – fejl
+        message: 'Gendannelse af eeese Luna-profil mislykkedes: {{ resultat | default(''Shell
+          command returnerede intet svar'') }}'

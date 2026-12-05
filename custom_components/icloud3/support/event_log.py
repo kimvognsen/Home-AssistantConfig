@@ -13,21 +13,19 @@
 from ..global_variables     import GlobalVariables as Gb
 from ..const                import (HOME, HOME_FNAME, TOWARDS,
                                     HHMMSS_ZERO, HIGH_INTEGER, NONE, MOBAPP,
-                                    RED_X, RED_ALERT, YELLOW_ALERT,
-                                    CIRCLE_LETTERS_DARK, CIRCLE_LETTERS_LITE,
-                                    NL, NL_DOT, LDOT2,
-                                    CRLF, CRLF_DOT, CRLF_CHK, RARROW, DOT, LT, GT, DASH_50,
-                                    NBSP, NBSP2, NBSP3, NBSP4, NBSP5, NBSP6, CLOCK_FACE,
                                     EVENT_RECDS_MAX_CNT_BASE, EVENT_LOG_CLEAR_SECS,
                                     EVENT_LOG_CLEAR_CNT, EVENT_RECDS_MAX_CNT_ZONE, EVLOG_URL_LIST,
                                     EVLOG_ATTENTION, EVLOG_UPDATE_START, EVLOG_UPDATE_END, EVLOG_UPDATE_BARS,
                                     EVLOG_ALERT, EVLOG_WARNING, EVLOG_ERROR, EVLOG_NOTICE,
                                     EVLOG_HIGHLIGHT, EVLOG_IC3_STAGE_HDR, EVLOG_TRACE, EVLOG_MONITOR,
-                                    EVLOG_GREEN, EVLOG_VIOLET, EVLOG_ORANGE, EVLOG_PINK, EVLOG_RED, EVLOG_BLUE,
-                                    CONF_EVLOG_BTNCONFIG_URL,
-                                    CONF_SENSORS_MONITORED_DEVICES,
-                                    )
+                                    EVLOG_GREEN, EVLOG_VIOLET, EVLOG_ORANGE, EVLOG_PINK, EVLOG_RED, EVLOG_BLUE, )
+from ..const_config         import (CONF_EVLOG_BTNCONFIG_URL, CONF_SENSORS_MONITORED_DEVICES, )
+from ..const_char           import (RED_X, RED_ALERT, GREEN_ALERT, CIRCLE_LETTERS_DARK,
+                                    CIRCLE_LETTERS_LITE, NL, DOT, HDOT, CRLF, CRLF_DOT,
+                                    CRLF_CHK, RARROW, LT, GT, DASH_50, NBSP, NBSP2, NBSP3,
+                                    NBSP4, NBSP5, NBSP6, CLOCK_FACE, )
 
+from ..support            import test_controls as TEST
 from ..utils.utils        import (instr, circle_letter, is_empty, isnot_empty, list_to_str, )
 from ..utils.messaging    import (SP, log_exception, log_info_msg, log_warning_msg, _log, _evlog,
                                     filter_special_chars, format_header_box, )
@@ -36,6 +34,7 @@ from ..utils.time_util    import (time_to_12hrtime, datetime_now, time_now_secs,
 
 
 import time
+import threading
 import homeassistant.util.dt as dt_util
 
 
@@ -80,13 +79,16 @@ MONITORED_DEVICE_EVENT_FILTERS = [
 class EventLog(object):
     def __init__(self):
         self.hass = Gb.hass
+        # Events are posted from the HA event loop and executor threads. Reentrant
+        # since _shrink_event_recds posts an event while the table is locked.
+        self.event_recds_lock = threading.RLock()
         self.initialize()
 
     def initialize(self):
         self.display_text_as         = {}
         self.event_recds             = []   # Device event recds
         self.startup_event_save_recd_flag = True
-        self.startup_event_recds     = []   # All Event recds during startup
+        self.startup_event_recds     = []  # All Event recds during startup
         self.event_recds_max_cnt     = EVENT_RECDS_MAX_CNT_BASE
 
         self.fnames_by_devicename    = {'Setup': 'Waiting for HA to Finish Loading'}
@@ -189,6 +191,8 @@ class EventLog(object):
             self.event_recds_max_cnt = EVENT_RECDS_MAX_CNT_BASE
             tfz_cnt = sum([len(Device.FromZones_by_zone) for Device in Gb.Devices])
             self.event_recds_max_cnt = EVENT_RECDS_MAX_CNT_ZONE*tfz_cnt
+            if TEST.EVLOG_MAX_RECDS:
+                self.event_recds_max_cnt = TEST.EVLOG_MAX_RECDS
 
             self.build_fnames_by_devicename()
             if self.fnames_by_devicename == {}:
@@ -253,9 +257,9 @@ class EventLog(object):
 
 #...................................................................
     def format_evlog_device_fname(self, Device):
-        suffix  = '' if Device.evlog_fname_suffix_char == '' else f" {Device.evlog_fname_suffix_char}"
+        suffix  = '' if Device.evlog_button_suffix_icon == '' else f" {Device.evlog_button_suffix_icon}"
         tracked = '' if Device.is_tracked else f" {circle_letter('m')}"
-        fname_text = f"{Device.evlog_fname_alert_char}{Device.fname}{tracked}{suffix}"
+        fname_text = f"{Device.evlog_button_prefix_icon}{Device.fname}{tracked}{suffix}"
 
         return fname_text
 
@@ -317,24 +321,26 @@ class EventLog(object):
         # if a ^c^ start header is immediately follows an ^s^ header, the group is empty,
         # delete the ^s^ header and throw the current record (^c^ header) away.
         try:
-            if (devicename.startswith('*') is False and len(self.event_recds) > 8):
-                in_last_few_recds = [v for v in self.event_recds[:8] \
-                                        if (v[ELR_DEVICENAME] == devicename \
-                                            and v[ELR_TEXT] == event_text \
-                                            and v[ELR_TEXT].startswith(EVLOG_TRACE) is False
-                                            and instr(v[ELR_TEXT], 'Battery') is False)]
-                if in_last_few_recds != []:
-                    return
+            with self.event_recds_lock:
+                if (devicename.startswith('*') is False and len(self.event_recds) > 8):
+                    in_last_few_recds = [v for v in self.event_recds[:8] \
+                                            if (v[ELR_DEVICENAME] == devicename \
+                                                and v[ELR_TEXT] == event_text \
+                                                and v[ELR_TEXT].startswith(EVLOG_TRACE) is False
+                                                and instr(v[ELR_TEXT], 'Battery') is False)]
+                    if in_last_few_recds != []:
+                        return
 
-                # If this is an Update Completed msg
-                if event_text.startswith(EVLOG_UPDATE_END):
-                    # Drop previous msg if it was an Update Started msg
-                    for idx in range(0, 8):
-                        if self.event_recds[idx][ELR_TEXT].startswith(EVLOG_UPDATE_START):
-                            self.event_recds[idx].pop()
-                            return
-                        if self.is_monitor_recd(self.event_recds[idx]) is False:
-                            break
+                    # If this is an Update Completed msg
+                    if event_text.startswith(EVLOG_UPDATE_END):
+                        # Drop previous msg if it was this device's Update Started msg
+                        for idx in range(0, 8):
+                            if (self.event_recds[idx][ELR_TEXT].startswith(EVLOG_UPDATE_START)
+                                    and self.event_recds[idx][ELR_DEVICENAME] == devicename):
+                                self.event_recds.pop(idx)
+                                return
+                            if self.is_monitor_recd(self.event_recds[idx]) is False:
+                                break
         except Exception as err:
             log_exception(err)
             pass
@@ -393,7 +399,8 @@ class EventLog(object):
 
         evlog_alert_type = event_text[:3]
         if (self.startup_event_save_recd_flag
-                or evlog_alert_type in [EVLOG_NOTICE, EVLOG_ERROR, EVLOG_WARNING]
+                or evlog_alert_type in [EVLOG_ATTENTION, EVLOG_NOTICE,
+                                        EVLOG_ERROR, EVLOG_WARNING]
                 or evlog_alert_type == EVLOG_ALERT and instr(event_text, '> Old') is False):
             pass
         else:
@@ -540,7 +547,7 @@ class EventLog(object):
                 f"{dt_util.now().strftime('%f')}")
 
 #------------------------------------------------------
-    def display_user_message(self, user_message, alert=False, clear_greenbar_msg=False):
+    def display_user_message(self, user_message, error=False, clear_greenbar_msg=False):
         '''
         Display or clear the special message displayed in the name0 button on
         the Event Log. However, do not change or clear it if the persists flag
@@ -553,7 +560,7 @@ class EventLog(object):
         if clear_greenbar_msg:
             self.user_message_alert_flag = alert = False
 
-        if alert:
+        if error:
             self.user_message_alert_flag = True
 
         self.user_message = user_message
@@ -589,57 +596,66 @@ class EventLog(object):
         self.last_refresh_secs = time_now_secs()
 
 #------------------------------------------------------
-    def alert_attr_filter(self, alert_msg=None):
-        if alert_msg is None:
-            alert_msg = self.greenbar_alert_msg
-        if alert_msg == '':
-            return ''
+    # UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+    # def alert_attr_filter(self, alert_msg=None):
+    #     if alert_msg is None:
+    #         alert_msg = self.greenbar_alert_msg
+    #     if alert_msg == '':
+    #         return ''
 
-        alert_msg = alert_msg.replace(NBSP2, ' ')
-        alert_msg = alert_msg.replace(NBSP3, ' ')
-        alert_msg = alert_msg.replace(NBSP4, ' ')
-        alert_msg = alert_msg.replace(CRLF, NL)
+    #     alert_msg = alert_msg.replace(NBSP2, ' ')
+    #     alert_msg = alert_msg.replace(NBSP3, ' ')
+    #     alert_msg = alert_msg.replace(NBSP4, ' ')
+    #     alert_msg = alert_msg.replace(CRLF, NL)
 
-        return alert_msg
+    #     return alert_msg
 
 #------------------------------------------------------
     def _add_recd_to_event_recds(self, event_recd):
         """Add the event recd into the event table"""
 
-        if self.event_recds is None:
-            self.event_recds = CONTROL_RECD
+        with self.event_recds_lock:
+            if self.event_recds is None:
+                self.event_recds = CONTROL_RECD
 
-        try:
-            if len(event_recd) != 3:
-                log_warning_msg(f"INVALID EVLOG RECD (SHORT)-{event_recd}")
-                return
-            elif event_recd[ELR_TEXT] == '':
-                log_warning_msg(f"INVALID EVLOG RECD (EMPTY TEXT)-{event_recd}")
-                return
+            try:
+                if len(event_recd) != 3:
+                    log_warning_msg(f"INVALID EVLOG RECD (SHORT)-{event_recd}")
+                    return
+                elif event_recd[ELR_TEXT] == '':
+                    log_warning_msg(f"INVALID EVLOG RECD (EMPTY TEXT)-{event_recd}")
+                    return
 
-            evl_table_recd_cnt = len(self.event_recds)
-            if evl_table_recd_cnt >= self.event_recds_max_cnt:
-                self.devicename_cnts = {}
-                for elr_recd in self.event_recds:
-                    self._update_event_recds_device_cnt(elr_recd)
+                evl_table_recd_cnt = len(self.event_recds)
+                if evl_table_recd_cnt >= self.event_recds_max_cnt:
+                    self.devicename_cnts = {}
+                    for elr_recd in self.event_recds:
+                        self._update_event_recds_device_cnt(elr_recd)
 
-                self._shrink_event_recds(500)
+                    # 500 unless the max is < 1500 (TEST.EVLOG_MAX_RECDS)
+                    self._shrink_event_recds(min(500, self.event_recds_max_cnt // 3))
 
-        except Exception as err:
-            log_exception(err)
-            pass
+            except Exception as err:
+                log_exception(err)
+                pass
 
-        self.event_recds.insert(0, event_recd)
+            self.event_recds.insert(0, event_recd)
+
+#------------------------------------------------------
+    def start_logging_startup_events(self):
+        if self.startup_event_save_recd_flag is False:
+            self.startup_event_recds = []
+            self.startup_event_save_recd_flag = True
+
+#------------------------------------------------------
+    def stop_logging_startup_events(self):
+        self.startup_event_save_recd_flag = False
 
 #------------------------------------------------------
     def _save_startup_log_recd(self, Device, event_recd):
         # Add the startup and alert events to a non-clearable table (reset on a restart)
 
         event_text = event_recd[ELR_TEXT]
-
-
-        if instr(event_text, 'ICLOUD3 IS RELOADING'):
-            self.startup_event_recds = {}
 
         if Device:
             if event_text.startswith(EVLOG_UPDATE_END):
@@ -657,7 +673,6 @@ class EventLog(object):
                     event_text = event_text[3:]
                 event_text=(f"{ Device.fname} > {event_text}")
                 event_recd = [event_recd[ELR_DEVICENAME], event_recd[ELR_TIME], event_text]
-
 
         self.startup_event_recds.insert(0, event_recd)
 
@@ -764,8 +779,12 @@ class EventLog(object):
             refresh_recd = ['🔄',refresh_msg]
             time_text_recds.insert(0, refresh_recd)
 
+        # A quote in the text ("Lillian's Apple Watch") makes str() use the other quote
+        # for this recd and the Event Log card can not split the recds. Replace them
+        # the same as the event recds.
         if self.greenbar_alert_msg != '':
-            alert_msg = ( f"{EVLOG_HIGHLIGHT}{self.greenbar_alert_msg}")
+            alert_msg = ( f"{EVLOG_HIGHLIGHT}"
+                            f"{self._replace_special_chars(self.greenbar_alert_msg)}")
             alert_recd = ['⚠️', alert_msg]
             time_text_recds.insert(0, alert_recd)
 
@@ -773,7 +792,8 @@ class EventLog(object):
         time_text_recds_str = str(time_text_recds)
 
         if Gb.is_evlog_trk_monitors_displayed:
-            time_text_recds_str = time_text_recds_str.replace(EVLOG_MONITOR, EVLOG_BLUE)
+            time_text_recds_str = time_text_recds_str.replace(
+                                            EVLOG_MONITOR, f"{EVLOG_BLUE}")
 
         return time_text_recds_str
 
@@ -841,7 +861,7 @@ class EventLog(object):
         Device = Gb.Devices_by_devicename.get(devicename)
         elr_devicename, elr_time, elr_text = el_recd
 
-        # Return all of the time/text items if 'Show Tracking Monitors' was selected in the EvLog
+        # Return all of the time/text items if 'Show Apple Device RawData Traffic' was selected in the EvLog
         if Gb.is_evlog_trk_monitors_displayed:
             return True
         # if instr(el_recd[ELR_TEXT], 'Acct Auth'):
@@ -1112,22 +1132,23 @@ class EventLog(object):
         return text
 
 #--------------------------------------------------------------------
-    @staticmethod
-    def uncompress_evlog_recd_special_characters(recd):
-        '''
-        The evlog records may have a compressed character that is expanded in
-        icloud3-event-log-card.js. It is used to reduce space in the
-        sensor.icloud3-event_log entity.
-        '''
-        if recd is None:
-            return recd
+    # UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+    # @staticmethod
+    # def uncompress_evlog_recd_special_characters(recd):
+    #     '''
+    #     The evlog records may have a compressed character that is expanded in
+    #     icloud3-event-log-card.js. It is used to reduce space in the
+    #     sensor.icloud3-event_log entity.
+    #     '''
+    #     if recd is None:
+    #         return recd
 
-        recd = recd.replace('⣇', "")
-        recd = recd.replace('⠈', " ")
-        recd = recd.replace('⠉', "  ")
-        recd = recd.replace('⠋', "   ")
-        recd = recd.replace('⠛', "    ")
-        recd = recd.replace('⠟', "     ")
-        recd = recd.replace('⠿', "      ")
+    #     recd = recd.replace('⣇', "")
+    #     recd = recd.replace('⠈', " ")
+    #     recd = recd.replace('⠉', "  ")
+    #     recd = recd.replace('⠋', "   ")
+    #     recd = recd.replace('⠛', "    ")
+    #     recd = recd.replace('⠟', "     ")
+    #     recd = recd.replace('⠿', "      ")
 
-        return recd
+    #     return recd

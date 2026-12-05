@@ -1,0 +1,11 @@
+# ha_mcp_backup
+schema_version: 1
+domain: helper_input_boolean
+entity_id: input_boolean.guest_mode
+captured: '2026-11-29T16:54:40.324696+00:00'
+tool: ha_remove_helpers_integrations
+config:
+  id: gaest_mode
+  name: "G\xE6st Mode"
+  icon: mdi:account-alert
+  registry_icon: null

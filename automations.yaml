@@ -173,31 +173,71 @@
   mode: single
 - id: '1703609086578'
   alias: Notifikation - Badeværelsevindue åben
-  description: ''
+  description: 'V2: Vindue åbent mindst 10 minutter, rumtemperatur under 20 °C og
+    beregnet varmebehov. Vedvarende tidsgrænse for påmindelser. Kontrol hvert minut.'
   triggers:
-  - entity_id:
-    - binary_sensor.vindue_sensor_badevaerelse_contact
+  - trigger: state
+    entity_id: binary_sensor.vindue_sensor_badevaerelse_contact
+    from: 'off'
     to: 'on'
-    for:
-      hours: 0
-      minutes: 10
-      seconds: 0
-    trigger: state
-  conditions:
-  - type: is_temperature
-    condition: device
-    device_id: a8d161cb0a5dbed34b609ab54a41fdeb
-    entity_id: 670da4205b361f10931cb7ec450dd691
-    domain: sensor
-    below: 20
-  - condition: state
-    entity_id: climate.termostat_badevaerelse
-    state: heat
+    id: opened
+  - trigger: state
+    entity_id: binary_sensor.vindue_sensor_badevaerelse_contact
+    to: 'off'
+    id: closed
+  - trigger: time_pattern
+    minutes: /1
+    id: check
+  - trigger: homeassistant
+    event: start
+    id: start
+  conditions: []
   actions:
-  - data:
-      message: Badeværelse vindue åben!
-    action: notify.kims_mobiltelefon
+  - choose:
+    - conditions:
+      - condition: trigger
+        id:
+        - opened
+        - closed
+      sequence:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.badevaerelse_naeste_vinduesnotifikation
+        data:
+          timestamp: '{{ as_timestamp(now()) + 600 }}'
+    default:
+    - condition: state
+      entity_id: binary_sensor.vindue_sensor_badevaerelse_contact
+      state: 'on'
+      for: 00:10:00
+    - condition: numeric_state
+      entity_id: sensor.weather_badevaerelse_temperature
+      below: 20
+    - condition: state
+      entity_id: climate.termostat_badevaerelse
+      state: heat
+    - condition: template
+      value_template: '{{ states(''sensor.weather_badevaerelse_temperature'')|float(999)
+        < state_attr(''climate.termostat_badevaerelse'',''temperature'')|float(-999)
+        }}'
+    - condition: template
+      value_template: '{{ as_timestamp(now()) >= state_attr(''input_datetime.badevaerelse_naeste_vinduesnotifikation'',''timestamp'')|float(0)
+        }}'
+    - action: notify.send_message
+      target:
+        entity_id: notify.kims_mobiltelefon
+      data:
+        message: 'Badeværelsesvinduet er åbent, og der er varmebehov. Rumtemperatur:
+          {{ states(''sensor.weather_badevaerelse_temperature'') }} °C. Husk at lukke
+          vinduet.'
+    - action: input_datetime.set_datetime
+      target:
+        entity_id: input_datetime.badevaerelse_naeste_vinduesnotifikation
+      data:
+        timestamp: '{{ as_timestamp(now()) + 1200 }}'
   mode: single
+  trace:
+    stored_traces: 20
 - id: '1708269464965'
   alias: Notification - Energy sensor svar ikke
   description: ''
@@ -1387,7 +1427,8 @@
   max_exceeded: silent
 - id: '1760530858428'
   alias: Notifikation - Gitte er hjemme notifikation til Kim
-  description: Notigikation - Gitte er hjemme notifikation til Kim
+  description: Notificerer Kim ved hjemkomst efter 30 sekunder, medmindre natligt
+    forbindelsestab er markeret; i så fald ignoreres første hjemkomst og flag nulstilles.
   triggers:
   - entity_id:
     - person.gitte_vognsen
@@ -1400,17 +1441,23 @@
     trigger: state
     from:
     - not_home
-  conditions:
-  - condition: time
-    after: '10:00:00'
-    before: 00:01:00
+  conditions: []
   actions:
-  - action: notify.send_message
-    metadata: {}
-    target:
-      entity_id: notify.kims_mobiltelefon
-    data:
-      message: Gitte er hjemme <3
+  - choose:
+    - conditions:
+      - condition: state
+        entity_id: input_boolean.gitte_natlig_flytilstand
+        state: 'on'
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.gitte_natlig_flytilstand
+    default:
+    - action: notify.send_message
+      target:
+        entity_id: notify.kims_mobiltelefon
+      data:
+        message: Gitte er hjemme <3
   mode: single
 - id: '1760539435834'
   alias: Hall – dæmp lys kl. 01:00 hvis party mode er OFF
@@ -1527,37 +1574,39 @@
       sequence:
       - choose:
         - conditions:
-          - condition: state
-            entity_id: switch.dobbelt_udtag_energimaler_socket_1
-            state: 'off'
-          - condition: state
-            entity_id: switch.dobbelt_udtag_energimaler_socket_2
-            state: 'off'
+          - condition: or
+            conditions:
+            - condition: state
+              entity_id: switch.kokken_dobbelt_udtag_energimaler_tuya_local_outlet_1
+              state: 'off'
+            - condition: state
+              entity_id: switch.kokken_dobbelt_udtag_energimaler_tuya_local_outlet_2
+              state: 'off'
           sequence:
           - repeat:
               count: 3
               sequence:
               - target:
-                  entity_id: switch.dobbelt_udtag_energimaler_socket_1
+                  entity_id: switch.kokken_dobbelt_udtag_energimaler_tuya_local_outlet_1
                 continue_on_error: true
                 action: switch.turn_on
               - target:
-                  entity_id: switch.dobbelt_udtag_energimaler_socket_2
+                  entity_id: switch.kokken_dobbelt_udtag_energimaler_tuya_local_outlet_2
                 continue_on_error: true
                 action: switch.turn_on
               - delay: 00:00:01
               - choose:
                 - conditions:
-                  - condition: or
+                  - condition: and
                     conditions:
                     - condition: state
-                      entity_id: switch.dobbelt_udtag_energimaler_socket_1
+                      entity_id: switch.kokken_dobbelt_udtag_energimaler_tuya_local_outlet_1
                       state: 'on'
                     - condition: state
-                      entity_id: switch.dobbelt_udtag_energimaler_socket_2
+                      entity_id: switch.kokken_dobbelt_udtag_energimaler_tuya_local_outlet_2
                       state: 'on'
                   sequence:
-                  - stop: Mindst én socket er tændt
+                  - stop: Begge udtag er tændt
         - conditions: []
           sequence:
           - target:
@@ -1801,9 +1850,10 @@
     trigger: numeric_state
   conditions:
   - condition: state
-    entity_id: climate.el_radiator_i_varksted
+    entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
     state:
     - heat
+    - auto
   actions:
   - action: climate.turn_off
     target:
@@ -2375,11 +2425,11 @@
           entity_id: light.hue_smart_plug_lyskaede
   mode: restart
 - id: '1791882644518'
-  alias: Værksted V2 – Central varmestyring
-  description: 'Central styring af elradiator. Respekterer sikkerhedsstop, frostbeskyttelse,
-    fyringssæson, pris-pause og Boost.
-
-    '
+  alias: Værksted V3 – Central varmestyring
+  description: 'V3: tidsplan, ferie, printere, manuel varme, Boost, helårs frostsikring.
+    Prisoptimering aktiveres senere. Manuel dyr-strøm-tilstand: 14 °C over justerbar
+    EDS-prisgrænse; normal styring ved ugyldig pris. Eksisterende sikkerhed, frost
+    og ferieprioritet bevares.'
   triggers:
   - trigger: homeassistant
     event: start
@@ -2388,41 +2438,51 @@
   - trigger: time
     at:
     - 09:00:00
-    - '17:00:00'
-    - '20:00:00'
+    - '16:00:00'
+    - '22:00:00'
   - trigger: state
     entity_id:
     - input_boolean.fyringssaeson
+    - input_boolean.vaerksted_varme_aktiv
+    - input_boolean.holiday_all_mode
+    - input_boolean.holiday_mode_kim
+    - switch.lvd_smart_plug_bambu_p1s
+    - switch.lvd_smart_plug_bambu_h2d
     - input_boolean.vaerksted_boost
     - input_boolean.vaerksted_sikkerhedsstop
     - input_boolean.vaerksted_frostbeskyttelse
     - input_number.vaerksted_temp_normal
     - input_number.vaerksted_temp_nat
     - input_number.vaerksted_temp_boost
+    - sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature
+    - input_boolean.strom_meget_dyrt
+    - input_number.strom_meget_dyrt_prisgraense
+  - trigger: state
+    entity_id: sensor.energi_data_service
+    to:
   actions:
   - variables:
-      temp: "{{ states(\n  'sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature'\n)
-        | float(none) }}\n"
+      temp: '{{ states(''sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature'')
+        | float(none) }}'
       sikkerhedsstop: '{{ is_state(''input_boolean.vaerksted_sikkerhedsstop'', ''on'')
-        }}
-
-        '
-      frost: '{{ is_state(''input_boolean.vaerksted_frostbeskyttelse'', ''on'') }}
-
-        '
-      fyring: '{{ is_state(''input_boolean.fyringssaeson'', ''on'') }}
-
-        '
-      boost: '{{ is_state(''input_boolean.vaerksted_boost'', ''on'') }}
-
-        '
-      pris_pause: '{{ 17 <= now().hour < 20 }}
-
-        '
-      setpunkt: "{% if is_state('input_boolean.vaerksted_boost', 'on') %}\n  {{ states('input_number.vaerksted_temp_boost')
-        | float(20) }}\n{% elif now().hour >= 20 or now().hour < 9 %}\n  {{ states('input_number.vaerksted_temp_nat')
-        | float(16.5) }}\n{% else %}\n  {{ states('input_number.vaerksted_temp_normal')
-        | float(18) }}\n{% endif %}\n"
+        }}'
+      frost: '{{ is_state(''input_boolean.vaerksted_frostbeskyttelse'', ''on'') }}'
+      fyring: '{{ is_state(''input_boolean.fyringssaeson'', ''on'') }}'
+      manuel: '{{ is_state(''input_boolean.vaerksted_varme_aktiv'', ''on'') }}'
+      setpunkt: '{% if is_state(''input_boolean.holiday_all_mode'',''on'') %}{% if
+        is_state(''input_boolean.strom_meget_dyrt'',''on'') and is_number(states(''sensor.energi_data_service''))
+        and is_number(states(''input_number.strom_meget_dyrt_prisgraense'')) and states(''sensor.energi_data_service'')|float
+        > states(''input_number.strom_meget_dyrt_prisgraense'')|float %}14{% else
+        %}15{% endif %}{% elif is_state(''input_boolean.vaerksted_boost'',''on'')
+        %}{{ states(''input_number.vaerksted_temp_boost'') | float(20) }}{% elif is_state(''input_boolean.strom_meget_dyrt'',''on'')
+        and is_number(states(''sensor.energi_data_service'')) and is_number(states(''input_number.strom_meget_dyrt_prisgraense''))
+        and states(''sensor.energi_data_service'')|float > states(''input_number.strom_meget_dyrt_prisgraense'')|float
+        %}14{% elif is_state(''input_boolean.holiday_mode_kim'',''on'') or is_state(''switch.lvd_smart_plug_bambu_p1s'',''on'')
+        or is_state(''switch.lvd_smart_plug_bambu_h2d'',''on'') %}{{ states(''input_number.vaerksted_temp_normal'')
+        | float(18) }}{% elif (now().weekday() < 5 and 16 <= now().hour < 22) or (now().weekday()
+        >= 5 and 9 <= now().hour < 22) %}{{ states(''input_number.vaerksted_temp_normal'')
+        | float(18) }}{% else %}{{ states(''input_number.vaerksted_temp_nat'') | float(15)
+        }}{% endif %}'
   - choose:
     - conditions:
       - condition: template
@@ -2449,14 +2509,7 @@
           entity_id: climate.vaerksted_termostat
     - conditions:
       - condition: template
-        value_template: '{{ not fyring }}'
-      sequence:
-      - action: climate.turn_off
-        target:
-          entity_id: climate.vaerksted_termostat
-    - conditions:
-      - condition: template
-        value_template: '{{ pris_pause and not boost }}'
+        value_template: '{{ not fyring or not manuel }}'
       sequence:
       - action: climate.turn_off
         target:
@@ -2573,6 +2626,13 @@
         - action: input_boolean.turn_on
           target:
             entity_id: input_boolean.vaerksted_sikkerhedsstop
+        - action: logbook.log
+          continue_on_error: true
+          data:
+            name: Værksted – Sikkerhed
+            message: '{{ ''Sikkerhedsstop: temperaturdata mangler'' if temp is none
+              else ''Sikkerhedsstop: '' ~ temp ~ '' °C'' }}'
+            entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
         - action: notify.send_message
           target:
             entity_id: notify.kims_mobiltelefon
@@ -2585,7 +2645,7 @@
         target:
           entity_id:
           - climate.vaerksted_termostat
-          - climate.el_radiator_i_varksted
+          - climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
     - conditions:
       - condition: template
         value_template: "{{ temp is not none\n   and temp < 21\n   and sikkerhedsstop
@@ -2594,6 +2654,12 @@
       - action: input_boolean.turn_off
         target:
           entity_id: input_boolean.vaerksted_sikkerhedsstop
+      - action: logbook.log
+        continue_on_error: true
+        data:
+          name: Værksted – Sikkerhed
+          message: Sikkerhedsstop ophævet ved {{ temp }} °C.
+          entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
     - conditions:
       - condition: template
         value_template: "{{ temp is not none\n   and temp <= 12\n   and not frost
@@ -2602,6 +2668,12 @@
       - action: input_boolean.turn_on
         target:
           entity_id: input_boolean.vaerksted_frostbeskyttelse
+      - action: logbook.log
+        continue_on_error: true
+        data:
+          name: Værksted – Sikkerhed
+          message: Frostbeskyttelse aktiveret ved {{ temp }} °C.
+          entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
       - action: notify.send_message
         target:
           entity_id: notify.kims_mobiltelefon
@@ -2617,6 +2689,12 @@
       - action: input_boolean.turn_off
         target:
           entity_id: input_boolean.vaerksted_frostbeskyttelse
+      - action: logbook.log
+        continue_on_error: true
+        data:
+          name: Værksted – Sikkerhed
+          message: Frostbeskyttelse afsluttet ved {{ temp }} °C.
+          entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
   mode: restart
 - id: '1791884174662'
   alias: Værksted V2 – Radiator watchdog
@@ -2633,29 +2711,38 @@
   - condition: state
     entity_id: input_boolean.vaerksted_sikkerhedsstop
     state: 'on'
-  - condition: state
-    entity_id: climate.el_radiator_i_varksted
-    state: heat
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
+      state: 'off'
   actions:
   - action: climate.turn_off
     target:
       entity_id:
       - climate.vaerksted_termostat
-      - climate.el_radiator_i_varksted
+      - climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
+    continue_on_error: true
   - delay: 00:00:10
   - if:
-    - condition: state
-      entity_id: climate.el_radiator_i_varksted
-      state: heat
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
+        state: 'off'
     then:
+    - action: logbook.log
+      continue_on_error: true
+      data:
+        name: Værksted – Watchdog
+        message: Radiatoren kan ikke bekræftes slukket under sikkerhedsstop.
+        entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
     - action: notify.send_message
       target:
         entity_id: notify.kims_mobiltelefon
       data:
-        message: 'ADVARSEL: Værkstedets radiator reagerer ikke på slukkommandoen.
-          Kontroller radiatoren.
-
-          '
+        message: 'ADVARSEL: Værkstedets radiator kan ikke bekræftes slukket under
+          sikkerhedsstop. Kontroller radiatoren fysisk.'
   mode: single
 - id: '1794410163337'
   alias: Værksted V2 – Overvågning af luftfugtighed
@@ -3196,3 +3283,82 @@
       target:
         entity_id: siren.bryggers_sirene
   mode: restart
+- id: '1794862457262'
+  alias: Notifikation - eeese Luna vandbeholder fuld
+  description: Notificerer Kim og Gitte efter 5 minutters vedvarende fuld-beholder-signal.
+    Ved HA-genstart ventes 5 minutter og status kontrolleres igen.
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.bryggers_eeese_luna_dehumidifier_water_tank_full
+    to: 'on'
+    id: tank_full
+    for:
+      minutes: 5
+  - trigger: homeassistant
+    event: start
+    id: ha_start
+  conditions:
+  - condition: state
+    entity_id: binary_sensor.bryggers_eeese_luna_dehumidifier_water_tank_full
+    state: 'on'
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: ha_start
+      sequence:
+      - delay:
+          minutes: 5
+  - condition: state
+    entity_id: binary_sensor.bryggers_eeese_luna_dehumidifier_water_tank_full
+    state: 'on'
+  - action: notify.send_message
+    target:
+      entity_id:
+      - notify.kims_mobiltelefon
+      - notify.gittes_mobiltelefon
+    data:
+      message: Affugteren eeese Luna i bryggerset har fuld vandbeholder. Tøm beholderen.
+  mode: single
+- id: '1795180413303'
+  alias: Gitte - registrer natligt forbindelsestab
+  description: Markerer første efterfølgende hjemkomst til ignorering, når Gitte skifter
+    fra hjemme til væk mellem kl. 22 og 10. Helper bevarer tilstand ved HA-genstart.
+  triggers:
+  - trigger: state
+    entity_id: person.gitte_vognsen
+    from: home
+    to: not_home
+    for:
+      seconds: 30
+  conditions:
+  - condition: time
+    after: '22:00:00'
+    before: '10:00:00'
+  actions:
+  - action: input_boolean.turn_on
+    target:
+      entity_id: input_boolean.gitte_natlig_flytilstand
+  mode: single
+- id: '1796131021883'
+  alias: Tuya Local – Kontrol af eeese Luna-profil
+  description: Kontrollerer profil ved opstart og ændring af installeret version eller
+    afsluttet opdatering. Ingen automatisk genstart.
+  triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: update.tuya_local_update
+    attribute: installed_version
+  - trigger: state
+    entity_id: update.tuya_local_update
+    attribute: in_progress
+    to: 'false'
+  - trigger: state
+    entity_id: update.tuya_local_update
+    to: 'off'
+  conditions: []
+  actions:
+  - action: script.tuya_local_gendan_eeese_luna
+  mode: queued
+  max: 5

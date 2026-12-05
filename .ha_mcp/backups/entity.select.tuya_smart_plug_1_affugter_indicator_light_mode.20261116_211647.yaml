@@ -1,0 +1,22 @@
+# ha_mcp_backup
+schema_version: 1
+domain: entity
+entity_id: select.tuya_smart_plug_1_affugter_indicator_light_mode
+captured: '2026-11-16T21:16:47.608744+00:00'
+tool: ha_set_entity
+config:
+  id: 1d19f67202bd0ee236b66982089cb8f4
+  entity_id: select.tuya_smart_plug_1_affugter_indicator_light_mode
+  name: null
+  icon: null
+  area_id: null
+  device_class: null
+  aliases:
+  - null
+  labels: []
+  categories: {}
+  hidden_by: null
+  disabled_by: null
+  options:
+    conversation:
+      should_expose: false

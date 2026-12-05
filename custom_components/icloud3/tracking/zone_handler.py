@@ -12,14 +12,16 @@
 
 
 from ..global_variables import GlobalVariables as Gb
-from ..const            import (HOME, NOT_HOME, NOT_SET, HIGH_INTEGER, RARROW, HHMMSS_ZERO,
-                                GPS, HOME_DISTANCE, ENTER_ZONE, EXIT_ZONE, ZONE, LATITUDE,
+from ..const            import (HOME, NOT_HOME, NOT_SET, HIGH_INTEGER, HHMMSS_ZERO,
+                                GPS, ENTER_ZONE, EXIT_ZONE, LATITUDE,
                                 EVLOG_ALERT, )
+from ..const_config     import (HOME_DISTANCE, ZONE, )
+from ..const_char       import (RARROW, )
 
 from ..utils.file_io    import (file_size, file_exists, set_write_permission, )
 from ..utils.utils      import (instr, is_zone, is_statzone, isnot_statzone, isnot_zone, zone_dname,
                                 list_to_str, list_add, list_del, )
-from ..utils.messaging  import (post_event, post_alert, post_error_msg, post_monitor_msg,
+from ..utils.messaging  import (post_event, post_alert, post_error_msg,
                                 log_info_msg, log_exception,
                                 _evlog, _log, )
 from ..utils.time_util import (time_now_secs, secs_to_hhmm, secs_to, secs_since, mins_since, time_now,
@@ -155,10 +157,11 @@ def select_zone(Device, latitude=None, longitude=None):
         zones_distance_list - list of zone info [distance_m|zoneName-distance]
     '''
 
+    gps_accuracy_adj = int(Device.loc_data_gps_accuracy)
     if latitude is None:
         latitude  = Device.loc_data_latitude
         longitude = Device.loc_data_longitude
-        gps_accuracy_adj = int(Device.loc_data_gps_accuracy / 2)
+        gps_accuracy_adj = gps_accuracy_adj / 2
 
     # [distance from zone, Zone, zone_name, redius, display_as]
     zone_data_selected = [HIGH_INTEGER, None, '', HIGH_INTEGER, '', 1]
@@ -259,7 +262,6 @@ def post_zone_selected_msg(Device, ZoneSelected, zone_selected,
     zones_cnt_msg  = zones_cnt_msg.replace('──', 'NotSet')
 
     if is_zone(zone_selected) and isnot_statzone(zone_selected):
-        post_monitor_msg(Device.devicename, f"Zone Distance > {zones_dist_msg}")
         zones_dist_msg = ''
     else:
         zones_cnt_msg = ''
@@ -286,26 +288,27 @@ def post_zone_selected_msg(Device, ZoneSelected, zone_selected,
                     post_event(_Device, f"Zone-Device Counts > {zones_cnt_msg}")
 
 #--------------------------------------------------------------------
-def closest_zone(latitude, longitude):
-    '''
-    Get the  closest zone to this location
+# UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+# def closest_zone(latitude, longitude):
+#     '''
+#     Get the  closest zone to this location
 
-    Return:
-        - Zone, Zone entity, Zone display name, distance (m)
-    '''
-    try:
-        zones_data = [[Zone.distance_m(latitude, longitude), Zone.zone]
-                            for Zone in Gb.HAZones
-                            if Zone.radius_m > 1]
-        zones_data.sort()
-        zone_dist_m, zone = zones_data[0]
-        Zone = Gb.Zones_by_zone.get(zone)
+#     Return:
+#         - Zone, Zone entity, Zone display name, distance (m)
+#     '''
+#     try:
+#         zones_data = [[Zone.distance_m(latitude, longitude), Zone.zone]
+#                             for Zone in Gb.HAZones
+#                             if Zone.radius_m > 1]
+#         zones_data.sort()
+#         zone_dist_m, zone = zones_data[0]
+#         Zone = Gb.Zones_by_zone.get(zone)
 
-        return Zone, zone, Zone.dname, zone_dist_m
+#         return Zone, zone, Zone.dname, zone_dist_m
 
-    except Exception as err:
-        log_exception(err)
-        return None, 'unknown', 'Unknown', 0
+#     except Exception as err:
+#         log_exception(err)
+#         return None, 'unknown', 'Unknown', 0
 
 #--------------------------------------------------------------------
 def is_same_or_overlapping_zone(zone1, zone2):
@@ -527,6 +530,7 @@ def ha_added_zone_entity_id(event):
 @callback
 def ha_removed_zone_entity_id(event):
     """Remove zone entity ID."""
+    zone = ''
     try:
         zone_entity_id = event.data['entity_id']
         zone = zone_entity_id.replace('zone.', '')
@@ -559,7 +563,7 @@ def ha_removed_zone_entity_id(event):
     except Exception as err:
         log_exception(err)
         Gb.was_icloud3_restart_requested = True
-        post_event( f"Zone Deleted Error > Zone-{Zone.dname},"
+        post_event( f"Zone Deleted Error > Zone-{zone},"
                     f"An error was encountered deleting the zone, "
                     f"iCloud3 will be restarted")
         return

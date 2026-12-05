@@ -1,35 +1,38 @@
 from ..global_variables import GlobalVariables as Gb
 from ..const            import (ICLOUD3, DOMAIN,
                                 NOT_SET, IC3LOG_FILENAME,
-                                CRLF, CRLF_DOT, CRLF_HDOT, CRLF_LDOT, CRLF_X, CRLF_RED_ALERT,
-                                NL, NL_DOT, LINK, YELLOW_ALERT, RED_ALERT, CRLF_CHK,
-                                EVLOG_ALERT, EVLOG_ERROR, EVLOG_ATTENTION, EVLOG_IC3_STAGE_HDR, NBSP6, DOT,
+                                EVLOG_ALERT, EVLOG_ERROR, EVLOG_ATTENTION, EVLOG_IC3_STAGE_HDR,
                                 ALERT_CRITICAL, ALERT_APPLE_ACCT, ALERT_DEVICE, ALERT_STARTUP, ALERT_OTHER,
                                 SETTINGS_INTEGRATIONS_MSG, INTEGRATIONS_IC3_CONFIG_MSG,
-                                CONF_SENSORS_HASH,
-                                CONF_VERSION, ICLOUD, ZONE_DISTANCE,
-                                CONF_USERNAME, CONF_PASSWORD, CONF_LOCATE_ALL, CONF_SERVER_LOCATION,
-                                ICLOUD, MOBAPP, DISTANCE_TO_DEVICES,
-                                )
+                                ICLOUD,
+                                ICLOUD, MOBAPP, DISTANCE_TO_DEVICES, )
+from ..const_config     import (CONF_SENSORS_HASH, CONF_VERSION, ZONE_DISTANCE, CONF_APPLE_ACCT,
+                                CONF_PASSWORD, CONF_LOCATE_ALL, CONF_SERVER_LOCATION, )
+from ..const_char       import (CRLF, CRLF_DOT, CRLF_HDOT, CRLF_LDOT, CRLF_X, CRLF_RED_ALERT, NL,
+                                NL_DOT, LINK, GREEN_ALERT, RED_ALERT, CRLF_CHK, NBSP6, DOT, GEAR_ICON, )
 
 from ..utils.utils      import (instr, is_empty, isnot_empty, yes_no, list_to_str, list_add, list_del,
-                                username_id, is_running_in_event_loop, get_string_hash, )
-from ..utils.messaging  import (broadcast_info_msg,
-                                post_event, post_alert, post_error_msg, log_error_msg, update_alert_sensor,
-                                post_monitor_msg, post_internal_error, post_greenbar_msg, post_dotted_line,
+                                apple_user, is_running_in_event_loop, get_string_hash, )
+from ..utils.messaging  import (post_event, post_alert, post_error_msg, log_error_msg, update_alert_sensor, alert_key_source, all_alerts_by_alert_key,
+                                post_internal_error, post_greenbar_msg, post_dotted_line,
                                 write_ic3log_recd,
-                                log_debug_msg, log_warning_msg, log_info_msg, log_exception, log_data,
+                                log_debug_msg, log_warning_msg, log_info_msg, log_exception,
                                 _evlog, _log, more_info, format_filename,
                                 write_config_file_to_ic3log,
+                                clear_config_error_repair_issues,
                                 open_ic3log_file, )
+from ..utils.rawdata_logging import (log_data, )
 from ..utils.time_util  import (time_now, time_now_secs, secs_to_time, format_day_date_time_now, )
 
 from ..apple_acct       import apple_acct_support as aas
+from ..apple_acct       import user_auth_code_handler as uach
 from ..mobile_app       import mobapp_interface
 from ..                 import sensor as ic3_sensor
 from ..startup          import config_file
 from ..startup          import restore_state
 from ..startup          import start_ic3
+from ..support          import test_controls as TEST
+from ..support          import marketplace as mp
 from ..tracking         import determine_interval as det_interval
 
 #--------------------------------------------------------------------
@@ -46,7 +49,6 @@ def stage_1_setup_variables():
 
     log_info_msg(f"{EVLOG_IC3_STAGE_HDR}{stage_title}")
 
-    broadcast_info_msg(stage_title)
 
     Gb.EvLog.display_user_message(f'iCloud3 v{Gb.version} > Initializiing')
 
@@ -64,8 +66,7 @@ def stage_1_setup_variables():
 
         # Run these setup items on a restart. Do not then when initially starting iC3
         if Gb.is_icloud3_initial_startup is False:
-            Gb.EvLog.startup_event_recds = []
-            Gb.EvLog.startup_event_save_recd_flag = True
+            Gb.EvLog.start_logging_startup_events()
 
         if Gb.ha_config_directory != '/config':
             post_event(f"Base Config Directory > {CRLF_DOT}{Gb.ha_config_directory}")
@@ -76,16 +77,15 @@ def stage_1_setup_variables():
         start_ic3.check_ic3_event_log_file_version()
         start_ic3.copy_icloud3_theme_file()
 
-        post_monitor_msg(f"LocationInfo-{Gb.ha_location_info}")
-
         start_ic3.set_event_recds_max_cnt()
         start_ic3.define_tracking_control_fields()
 
+        config_file.post_tracked_device_alerts()
         post_event(f"{EVLOG_IC3_STAGE_HDR}{stage_title}")
         Gb.EvLog.update_event_log_display("")
 
         # If the internet_error handler is in test mode, force an internet_error condition
-        if Gb.test_internet_error:
+        if TEST.INTERNET_ERROR:
             Gb.internet_error = True
 
     except Exception as err:
@@ -101,7 +101,6 @@ def stage_2_prepare_configuration():
 
     try:
         Gb.EvLog.display_user_message(stage_title)
-        broadcast_info_msg(stage_title)
 
         start_ic3.create_Zones_object()
         start_ic3.create_Waze_object()
@@ -128,10 +127,21 @@ def stage_2_prepare_configuration():
 
         if configuration_needed_msg:
             post_greenbar_msg('iCloud3 Configuration not set up')
-            post_alert(f"{configuration_needed_msg}{CRLF}"
-                        f"{more_info('configure_icloud3')}")
+            post_alert(f"{configuration_needed_msg}"
+                        f"{CRLF}Apple Accounts and Devices need to be added "
+                        f"on the iCloud3 Configure screens. Click the Gear icon "
+                        f"{GEAR_ICON} or go to HA Settings > Integrations > iCloud3.")
 
             Gb.EvLog.update_event_log_display("")
+
+        # Request approval if analytics_enabled is None, remove the request if it was
+        # answered (Configure > Analytics)
+        if len(Gb.conf_apple_accounts) > 0:
+            start_ic3.request_analytics_approval()
+
+        # Request the switch to the iCloud3 repository if iCloud3 was installed from
+        # the iCloud3 Beta repository in HACS or the Marketplace
+        mp.check_icloud3_beta_repository()
 
     except Exception as err:
         log_exception(err)
@@ -146,7 +156,6 @@ def stage_3_setup_configured_devices():
 
     try:
         Gb.EvLog.display_user_message(stage_title)
-        broadcast_info_msg(stage_title)
 
         Gb.InternetError.is_internet_available()
         event_msg = f"Internet Connection Test > Connected-{yes_no(not Gb.internet_error)}"
@@ -172,9 +181,8 @@ def stage_3_setup_configured_devices():
         if Gb.was_icloud3_reloaded is False:
             aas.reset_AppleAcct_Gb_variables()
 
-        aas.cleanup_unknown_AppleAcct_Gb_variables_username()
-
-        Gb.ValidateAppleAcctUPW.validate_upw_all_apple_accts()
+        aas.cleanup_unknown_AppleAcct_Gb_variables_apple_id()
+        aas.relink_AppleAcct_conf_apple_acct()
 
         if Gb.config_track_devices_change_flag:
             pass
@@ -199,10 +207,10 @@ def stage_4_setup_data_sources():
     stage_title = f"Stage 4 > Connect to Apple Accounts"
     log_info_msg(f"{EVLOG_IC3_STAGE_HDR}{stage_title}")
     Gb.EvLog.display_user_message(stage_title)
-    broadcast_info_msg(stage_title)
 
     for Device in Gb.Devices:
-        Device.set_fname_alert('')
+        Device.set_button_prefix_icon()
+
         if is_empty(Device.Sensors):
             Device.Sensors           = Gb.Sensors_by_devicename[Device.devicename]
             Device.Sensors_from_zone = Gb.Sensors_by_devicename_from_zone[Device.devicename]
@@ -213,50 +221,30 @@ def stage_4_setup_data_sources():
     post_event(f"Data Sources > {data_sources}")
     post_dotted_line()
 
-    # UPW was validated in Stage 3, Redisplay results
-    post_event(Gb.ValidateAppleAcctUPW.valid_upw_results_msg)
+    start_ic3.validate_upw_all_apple_accts()
+
+    post_dotted_line()
 
     try:
-        # Get list of all unique Apple Acct usernames in config
-        Gb.conf_usernames = [apple_account[CONF_USERNAME]
-                                    for apple_account in Gb.conf_apple_accounts
-                                    if (apple_account[CONF_USERNAME] in Gb.valid_upw_by_username
-                                            and apple_account[CONF_USERNAME] != '')]
-
+        # Gb.conf_apple_ids is set in start_ic3.validate_upw_all_apple_accts
         if Gb.use_data_source_ICLOUD:
-            # Password should already be validated, residual results
-            if Gb.ValidateAppleAcctUPW and Gb.ValidateAppleAcctUPW.valid_upw_results_msg:
-                post_event( f"Apple Acct > Verified Username-Password >"
-                            f"{Gb.ValidateAppleAcctUPW.valid_upw_results_msg}")
-
             start_ic3.log_into_apple_accounts()
-            # start_ic3.setup_data_source_ICLOUD()
 
-            for AppleAcct in Gb.AppleAcct_by_username.values():
+            for AppleAcct in Gb.AppleAcct_by_apple_id.values():
                 if AppleAcct.account_locked:
                     post_error_msg( f"{EVLOG_ERROR}Apple Account {AppleAcct.account_owner} "
                                     f"is Locked. Log onto www.icloud.com and unlock "
                                     f"your account to reauthorize location services.")
-                    update_alert_sensor(AppleAcct.username_id, "Apple Acct is Locked")
-
-            # Tell HA to generate reauth needed notification that will be handled
-            # handled in config_flow
-            if Gb.AppleAcct_reauth_needed:
-                try:
-                    Gb.hass.add_job(Gb.config_entry.async_start_reauth, Gb.hass)
-
-                    Gb.AppleAcct_reauth_needed.was_ha_auth_code_alert_sent = True
-                    post_event( f"Apple Acct > {Gb.AppleAcct_reauth_needed.account_owner}, "
-                                f"Auth request submitted() to HA")
-                except Exception as err:
-                    log_exception(err)
+                # Tell HA to generate reauth needed notification that will be handled
+                # handled in config_flow
+                if AppleAcct.is_reauth_needed:
+                    aas.is_authentication_2fa_code_needed(AppleAcct, initial_setup=True)
 
         stage_title = f"Stage 4 > Connect to Mobile App Integration"
         log_info_msg(f"{EVLOG_IC3_STAGE_HDR}{stage_title}")
         Gb.EvLog.display_user_message(stage_title)
 
         mobapp_interface.get_entity_registry_mobile_app_devices()
-        mobapp_interface.get_mobile_app_integration_device_info()
 
         if Gb.conf_data_source_MOBAPP:
             start_ic3.setup_tracked_devices_for_mobapp()
@@ -271,6 +259,11 @@ def stage_4_setup_data_sources():
     except Exception as err:
         log_exception(err)
         were_all_verified = False
+
+    # Create the Request/Enter Auth Code entities for the Apple Accts that were logged
+    # into. The 5-sec loop creates them for one logged into later.
+    uach.remove_orphan_auth_entities()
+    uach.create_auth_entities()
 
     post_event(f"{EVLOG_IC3_STAGE_HDR} {stage_title}")
     Gb.EvLog.update_event_log_display("")
@@ -290,12 +283,11 @@ def stage_5_configure_tracked_devices():
     if is_empty(Gb.conf_apple_accounts):
         post_event(f"No Apple Accounts have been set up")
 
-    for username, AppleAcct in Gb.AppleAcct_by_username.items():
+    for apple_id, AppleAcct in Gb.AppleAcct_by_apple_id.items():
         log_debug_msg(f"AppleAcct Finialized > {AppleAcct.account_owner}")
 
     try:
         Gb.EvLog.display_user_message(stage_title)
-        broadcast_info_msg(stage_title)
 
         # start_ic3.remove_unverified_untrackable_devices()
         start_ic3.identify_tracked_monitored_devices()
@@ -320,20 +312,22 @@ def stage_6_initialization_complete():
     stage_title = f'{ICLOUD3} Initialization Complete'
     log_info_msg(f"{EVLOG_IC3_STAGE_HDR}{stage_title}")
 
-    broadcast_info_msg(stage_title)
-
+    start_ic3.display_excluded_sensors()
     start_ic3.display_platform_operating_mode_msg()
     Gb.EvLog.display_user_message('')
 
     Gb.startup_log_msgs = ''
 
     try:
-        start_ic3.display_object_lists()
+        # Remove the configuration error Repairs issues that no longer exist
+        clear_config_error_repair_issues()
+
         start_ic3.dump_startup_lists_to_log()
         alert_msg = ''
-        if Gb.alerts_sensor_attrs:
-            for source, msg in Gb.alerts_sensor_attrs.items():
-                alert_msg += f"{CRLF_DOT}{source} > {msg}"
+        if alerts_by_alert_key := all_alerts_by_alert_key():
+            for alert_key, msg in alerts_by_alert_key.items():
+                source = '' if instr(msg, ' > ') else f"{alert_key_source(alert_key)} > "
+                alert_msg += f"{CRLF_DOT}{source}{msg}"
 
             Gb.EvLog.alert_message = 'Startup Alerts and Notifications are available for review'
             post_alert( f"STARTUP ALERTS AND NOTIFICATIONS > "
@@ -352,14 +346,17 @@ def stage_7_initial_locate():
 
     This routine processes the new raw Apple data and set the initial location.
     '''
+    if TEST.MOBAPP_NOTIFY_MSG:
+        mobapp_interface.test_send_message_to_devices()
 
     # The restart will be requested if using Apple as a data source and no data was returned
     # from AppleAcct
-    if is_empty(Gb.AppleAcct_by_username):
+    if is_empty(Gb.AppleAcct_by_apple_id):
         return
 
-    if Gb.reinitialize_icloud_devices_flag and Gb.conf_icloud_device_cnt > 0:
-        return_code = reinitialize_icloud_devices()
+    # UNUSED (11/01/2026) - reinitialize_icloud_devices never ran, delete after v3.8.0
+    # if Gb.reinitialize_icloud_devices_flag and Gb.conf_icloud_device_cnt > 0:
+    #     return_code = reinitialize_icloud_devices()
 
     Gb.trace_prefix = '1stLOC'
 
@@ -372,8 +369,8 @@ def stage_7_initial_locate():
         Device.can_update_sensors = True
         Device.was_icloud_initial_locate_done = True
 
-        if Device.AADevData_icloud:
-            Device.update_dev_loc_data_from_raw_data_ICLOUD(Device.AADevData_icloud)
+        if Device.AADev_icloud:
+            Device.update_dev_loc_data_from_raw_data_ICLOUD(Device.AADev_icloud)
         else:
             continue
 
@@ -383,7 +380,7 @@ def stage_7_initial_locate():
 
         if Device.no_location_data:
             post_event(Device, f"{EVLOG_ALERT}NO GPS DATA RETURNED FROM ICLOUD LOCATION SERVICE")
-            error_msg = (f"iCloud3 > {Device.fname_devicename} > "
+            error_msg = (f"{Device.fname_devicename} > "
                         "No GPS data was returned from iCloud Location "
                         "Service on the initial locate")
             log_warning_msg(error_msg)
@@ -392,6 +389,12 @@ def stage_7_initial_locate():
         Device.restore_state_reset_other_items()
 
     post_greenbar_msg('')
+
+
+    if instr(str(Gb.alerts_by_alert_key.keys()), '^beta'):
+        post_event( f"{EVLOG_ATTENTION}BETA VERSIONS ARE NOW ICLOUD3 PRERELEASES"
+                    f"{CRLF}{mp.BETA_MOVING_ALERT_MSG}")
+
 
 
     # Update the distance between all devices not that they have all been located
@@ -404,37 +407,39 @@ def stage_7_initial_locate():
         Device.write_ha_device_tracker_state()
 
 #------------------------------------------------------------------
-def reinitialize_icloud_devices():
-    '''
-    Setup restarting iCloud3 if it has not already been done.
-
-    Return  - True - Continue with Initial Locate
-            - False - Restart failes
-    '''
-    try:
-        if Gb.AppleAcct is None:
-            return
-
-        Gb.reinitialize_icloud_devices_cnt += 1
-        if Gb.reinitialize_icloud_devices_cnt > 2:
-            return
-
-        Gb.is_icloud3_startup_inprocess = False
-        Gb.reinitialize_icloud_devices_flag = False
-        Gb.is_icloud3_initial_startup = False
-
-        alert_msg = f"{EVLOG_ALERT}"
-        if Gb.conf_data_source_ICLOUD:
-            unverified_devices = [devicename
-                        for devicename, Device in Gb.Devices_by_devicename.items() \
-                        if Device.was_verified is False]
-
-            alert_msg +=(f"UNVERIFIED DEVICES > One or more devices was not verified. "
-                        f"Apple Account access may be down, slow to respond or the internet may be down."
-                        f"{CRLF_DOT}Unverified Devices > {', '.join(unverified_devices)}")
-        post_event(alert_msg)
-
-    except Exception as err:
-        log_exception(err)
-
-    return
+# UNUSED (11/01/2026) - never ran, it was gated on the legacy Gb.AppleAcct (always None).
+# Commented out, delete after v3.8.0
+# def reinitialize_icloud_devices():
+#     '''
+#     Setup restarting iCloud3 if it has not already been done.
+#
+#     Return  - True - Continue with Initial Locate
+#             - False - Restart failes
+#     '''
+#     try:
+#         if Gb.AppleAcct is None:
+#             return
+#
+#         Gb.reinitialize_icloud_devices_cnt += 1
+#         if Gb.reinitialize_icloud_devices_cnt > 2:
+#             return
+#
+#         Gb.is_icloud3_startup_inprocess = False
+#         Gb.reinitialize_icloud_devices_flag = False
+#         Gb.is_icloud3_initial_startup = False
+#
+#         alert_msg = f"{EVLOG_ALERT}"
+#         if Gb.conf_data_source_ICLOUD:
+#             unverified_devices = [devicename
+#                         for devicename, Device in Gb.Devices_by_devicename.items() \
+#                         if Device.was_verified is False]
+#
+#             alert_msg +=(f"UNVERIFIED DEVICES > One or more devices was not verified. "
+#                         f"Apple Account access may be down, slow to respond or the internet may be down."
+#                         f"{CRLF_DOT}Unverified Devices > {', '.join(unverified_devices)}")
+#         post_event(alert_msg)
+#
+#     except Exception as err:
+#         log_exception(err)
+#
+#     return

@@ -1,0 +1,11 @@
+# ha_mcp_backup
+schema_version: 1
+domain: helper_input_boolean
+entity_id: input_boolean.holiday_mode
+captured: '2026-11-23T10:56:54.567142+00:00'
+tool: ha_config_set_helper
+config:
+  id: ferie_gitte_og_kim_mode
+  name: ' Ferie Gitte og Kim Mode'
+  icon: mdi:palm-tree
+  registry_icon: null

@@ -277,6 +277,9 @@
       "last_7_days_avg_resting_heart_rate": {
         "name": "Średnie tętno spoczynkowe z 7 dni"
       },
+      "dogs": {
+        "name": "Psy"
+      },
       "last_activities": {
         "name": "Ostatnie aktywności"
       },
@@ -630,7 +633,11 @@
         },
         "file_path": {
           "name": "Ścieżka pliku",
-          "description": "Plik lub katalog docelowy, w katalogu konfiguracji lub w allowlist_external_dirs. Ścieżki względne liczone są od katalogu konfiguracji. Domyślnie [config]/garmin_activities/."
+          "description": "Plik lub katalog docelowy, w [config]/garmin_activities/ lub w allowlist_external_dirs. Ścieżki względne liczone są od katalogu konfiguracji. Nazwa pliku musi mieć rozszerzenie wybranego formatu. Domyślnie [config]/garmin_activities/."
+        },
+        "overwrite": {
+          "name": "Nadpisz",
+          "description": "Zastąp plik, jeśli już istnieje. Domyślnie wyłączone."
         }
       }
     },
@@ -887,7 +894,7 @@
         },
         "file_path": {
           "name": "Ścieżka pliku",
-          "description": "Ścieżka do pliku aktywności w systemie Home Assistant."
+          "description": "Plik FIT, GPX lub TCX w [config]/garmin_activities/ lub w allowlist_external_dirs, ścieżka bezwzględna lub względna wobec katalogu konfiguracji."
         }
       }
     },
@@ -909,6 +916,42 @@
         }
       }
     },
+    "add_dog_to_activity": {
+      "name": "Dodaj psa do aktywności",
+      "description": "Dodaje co najmniej jednego psa do aktywności. Psy już przypisane do aktywności pozostają.",
+      "fields": {
+        "entity_id": {
+          "name": "Encja Garmin Connect",
+          "description": "Opcjonalna encja Garmin Connect, do której konta należy aktywność."
+        },
+        "activity_id": {
+          "name": "ID aktywności",
+          "description": "Identyfikator aktywności."
+        },
+        "dog_id": {
+          "name": "ID psa",
+          "description": "Identyfikator psa w Garmin lub lista identyfikatorów. Garmin nie udostępnia imion psów; zobacz czujnik Psy."
+        }
+      }
+    },
+    "remove_dog_from_activity": {
+      "name": "Usuń psa z aktywności",
+      "description": "Usuwa jednego lub więcej psów z aktywności.",
+      "fields": {
+        "entity_id": {
+          "name": "Encja Garmin Connect",
+          "description": "Opcjonalna encja Garmin Connect, do której konta należy aktywność."
+        },
+        "activity_id": {
+          "name": "ID aktywności",
+          "description": "Identyfikator aktywności."
+        },
+        "dog_id": {
+          "name": "ID psa",
+          "description": "Identyfikator psa w Garmin lub lista identyfikatorów. Garmin nie udostępnia imion psów; zobacz czujnik Psy."
+        }
+      }
+    },
     "get_day_summary": {
       "name": "Pobierz podsumowanie dnia",
       "description": "Pobiera z Garmin Connect podsumowanie dnia (kroki, stres, Body Battery, tętno spoczynkowe, minuty intensywności) dla dowolnej daty i je zwraca.",
@@ -926,7 +969,13 @@
       "message": "Nie udało się zapisać pliku aktywności w {file_path}: {error}"
     },
     "path_not_allowed": {
-      "message": "Ścieżka jest niedozwolona: {file_path}. Dodaj katalog do allowlist_external_dirs."
+      "message": "Ścieżka jest niedozwolona: {file_path}. Użyj [config]/garmin_activities/ lub dodaj katalog do allowlist_external_dirs."
+    },
+    "file_exists": {
+      "message": "Plik już istnieje: {file_path}. Ustaw overwrite, aby go zastąpić."
+    },
+    "file_extension_mismatch": {
+      "message": "Nazwa pliku {file_path} nie pasuje do wybranego formatu; użyj rozszerzenia {extension}."
     },
     "ambiguous_account": {
       "message": "Skonfigurowano kilka kont Garmin Connect. Podaj entity_id, aby wybrać konto."
@@ -963,6 +1012,12 @@
     },
     "add_gear_to_activity_failed": {
       "message": "Nie udało się dodać sprzętu do aktywności: {error}"
+    },
+    "add_dog_to_activity_failed": {
+      "message": "Nie udało się dodać psa do aktywności: {error}"
+    },
+    "remove_dog_from_activity_failed": {
+      "message": "Nie udało się usunąć psa z aktywności: {error}"
     },
     "create_activity_failed": {
       "message": "Nie udało się utworzyć aktywności: {error}"

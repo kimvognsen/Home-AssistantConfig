@@ -1,0 +1,1457 @@
+# ha_mcp_backup
+schema_version: 1
+domain: dashboard
+entity_id: lovelace
+captured: '2026-11-16T21:32:52.662910+00:00'
+tool: ha_config_set_dashboard
+config:
+  dashboard:
+    id: lovelace
+    icon: mdi:view-dashboard
+    title: Oversigt
+    url_path: lovelace
+    show_in_sidebar: true
+    mode: storage
+    require_admin: false
+  config:
+    background: center / cover no-repeat url("/local/images/lovelace/background_19.png")
+      fixed
+    title: Hasselhaven
+    views:
+    - path: default_view
+      title: Home
+      icon: mdi:castle
+      badges:
+      - type: entity
+        entity: person.kim_vognsen
+        show_entity_picture: true
+      - type: entity
+        entity: person.gitte_vognsen
+        show_entity_picture: true
+      - type: entity
+        entity: person.matias_romer
+        show_entity_picture: true
+      - type: entity
+        entity: person.jonatan
+        show_entity_picture: true
+      cards:
+      - type: picture-elements
+        image: /local/images/backgrounds/night_5x2.jpg
+        elements:
+        - type: state-label
+          entity: sensor.time
+          style:
+            top: 45%
+            left: 50%
+            font-size: 5em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+        - type: state-label
+          entity: sensor.combine_day_dato
+          style:
+            top: 75%
+            left: 50%
+            font-size: 1em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+        - type: icon
+          icon: mdi:weather-sunset-up
+          style:
+            top: 10%
+            left: 10%
+            font-size: 1em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+        - type: state-label
+          entity: sensor.nextsunrise
+          style:
+            top: 20%
+            left: 10%
+            font-size: 1em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+        - type: icon
+          icon: mdi:weather-sunset-down
+          style:
+            top: 10%
+            left: 90%
+            font-size: 1em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+        - type: state-label
+          entity: sensor.nextsunset
+          style:
+            top: 20%
+            left: 90%
+            font-size: 1em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+        - type: icon
+          icon: mdi:sunglasses
+          style:
+            top: 80%
+            left: 10%
+            font-size: 1em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+        - type: state-label
+          entity: sensor.nuvaerende_uv
+          style:
+            top: 92%
+            left: 10%
+            font-size: 1em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+        - type: icon
+          icon: mdi:thermometer
+          style:
+            top: 80%
+            left: 90%
+            font-size: 1em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+        - type: state-label
+          entity: sensor.gennemsnit_temperatur
+          style:
+            top: 92%
+            left: 90%
+            font-size: 1em
+            color: white
+            text-shadow: -1px 0 black, 0 1px black, 1px 0 black, 0 -1px black
+            font-weight: bold
+      - type: custom:apexcharts-card
+        apex_config:
+          chart:
+            height: 300px
+          xaxis:
+            type: datetime
+            labels:
+              datetimeFormatter:
+                hour: HH
+            tickPlacement: between
+        graph_span: 48h
+        span:
+          start: hour
+          offset: -2h
+        now:
+          show: true
+          label: Nu
+        header:
+          title: El-priser pr. time (Kr/kWh)
+          show: true
+          show_states: true
+          colorize_states: true
+        yaxis:
+        - min: 0
+          max: 12
+          decimals: 2
+          apex_config:
+            tickAmount: 5
+            forceNiceScale: true
+        series:
+        - entity: sensor.energi_data_service
+          name: Lige nu
+          color: orange
+          type: column
+          show:
+            in_header: raw
+            in_chart: true
+          float_precision: 2
+          unit: ' kr.'
+          data_generator: "/**\n  * Get HEX color of data point based on value.\n\
+            \  *\n  * @param value { float }\n  * @returns { string }\n  */\nvar colorByValue\
+            \ = function (value) {\n  if (value >= 5.5) { return '#ff0303'; } // Dark\
+            \ red\n  else if (value >= 4.5) { return '#e65555' } // Red\n  else if\
+            \ (value >= 3.5) { return '#fc8905' } // Orange\n  else if (value >= 2.0)\
+            \ { return '#fce005' } // Yellow\n  else { return '#2abf1d' } // Green\n\
+            }\n\n/**\n  * Build data point object.\n  *\n  * @param item { object\
+            \ }\n  * @param isForecast { boolean }\n  * @returns { object }\n  */\n\
+            var buildDataPoint = function (item, isForecast = false) {\n  return {\n\
+            \    x: new Date(item['hour']).getTime(),\n    y: item['price'],\n   \
+            \ fillColor: isForecast ? '#a1a1aa' : colorByValue(item['price'])\n  }\n\
+            }\n\n// Expected data points.\n// Has to equal the value set in \"group_span\"\
+            \ but as hours.\n// Which means, if you ie. have set \"1d\" as group span,\
+            \ you should set this to 24.\nvar expectedDataPoints = 48;\n\n// Data\
+            \ points\nvar data = [];\n\n// No prices available.\n// Return empty dataset.\n\
+            if (!entity.attributes.raw_today) {\n  return data;\n}\n\n// Offset of\
+            \ hours set in \"span\" option.\n// Note: Only set this, if offset is\
+            \ negative.\nvar offsetHours = 2;\n\n// Get current timestamp (incl. offset).\n\
+            var currentTime = new Date().getTime() - (3600000 * offsetHours);\n\n\
+            // Loop through all today's hours and collect prices,\n// but discard\
+            \ hours which have already passed.\nentity.attributes.raw_today.filter(item\
+            \ => new Date(item['hour']).getTime() > currentTime).forEach(item => {\n\
+            \  data.push(buildDataPoint(item));\n});\n\n// If tomorrow prices is available,\n\
+            // we'll add those to our dataset.\nif (entity.attributes.tomorrow_valid)\
+            \ {\n  entity.attributes.raw_tomorrow.forEach(item => {\n    data.push(buildDataPoint(item));\n\
+            \  });\n}\n\n// Determine if we could use a few forecasted today points\n\
+            // to forfill our expected data points.\nvar forecastValuesNeeded = expectedDataPoints\
+            \ - data.length;\n\n// If forecast values are needed and they are available,\n\
+            // add forecast data points to our data set,\n// until our expected data\
+            \ points has been reached.\nif (forecastValuesNeeded > 0 && entity.attributes.forecast)\
+            \ {\n  var lastKnownDatapointTimestamp = data[data.length - 1]['x'];\n\
+            \  entity.attributes.forecast.filter(item => new Date(item['hour']).getTime()\
+            \ > lastKnownDatapointTimestamp).slice(0, forecastValuesNeeded).forEach(item\
+            \ => {\n    data.push(buildDataPoint(item, true));\n  });\n}\n\nreturn\
+            \ data;\n"
+        - entity: sensor.energi_data_service
+          name: Lavest i dag
+          attribute: today_min
+          color: var(--success-color)
+          transform: 'return entity.attributes.today_min?.price ?? null
+
+            '
+          float_precision: 2
+          unit: ' kr.'
+          show:
+            in_chart: false
+        - entity: sensor.energi_data_service
+          name: "H\xF8jest i dag"
+          attribute: today_max
+          color: var(--state-off-color)
+          transform: 'return entity.attributes.today_max?.price ?? null
+
+            '
+          float_precision: 2
+          unit: ' kr.'
+          show:
+            in_chart: false
+        - entity: sensor.energi_data_service
+          name: Gns. i dag
+          attribute: today_mean
+          color: var(--energy-grid-consumption-color)
+          float_precision: 2
+          unit: ' kr.'
+          show:
+            in_chart: false
+        - entity: sensor.energi_data_service
+          name: Lavest i morgen
+          attribute: tomorrow_min
+          color: var(--success-color)
+          transform: 'return entity.attributes.tomorrow_min?.price ?? null
+
+            '
+          float_precision: 2
+          unit: ' kr.'
+          show:
+            in_chart: false
+        - entity: sensor.energi_data_service
+          name: "H\xF8jest i morgen"
+          attribute: today_max
+          color: var(--state-off-color)
+          transform: 'return entity.attributes.tomorrow_max?.price ?? null
+
+            '
+          float_precision: 2
+          unit: ' kr.'
+          show:
+            in_chart: false
+        - entity: sensor.energi_data_service
+          name: Gns. i morgen
+          attribute: tomorrow_mean
+          color: var(--energy-grid-consumption-color)
+          float_precision: 2
+          unit: ' kr.'
+          show:
+            in_chart: false
+        - entity: sensor.daily_energy
+          name: "Dagens str\xF8mforbrug"
+          color: var(--energy-grid-consumption-color)
+          float_precision: 2
+          unit: ' kWh'
+          show:
+            in_chart: false
+        - entity: sensor.el_dagspris_estimat
+          name: Omkostning
+          color: var(--energy-grid-consumption-color)
+          float_precision: 2
+          unit: ' kr.'
+          show:
+            in_chart: false
+      - type: custom:vertical-stack-in-card
+        cards:
+        - type: entities
+          entities:
+          - entity: sensor.daily_energy
+            name: "Dagens str\xF8mforbrug"
+          - entity: sensor.el_dagspris_estimat
+          - entity: sensor.hvornar_er_strommen_billigst
+            name: "Hvorn\xE5r er str\xF8mmen billist"
+          - entity: sensor.billigste_3_timer
+          - entity: sensor.billigste_benzin_95_tekst
+            name: Benzin
+            icon: mdi:gas-station
+          - entity: sensor.io_series_6_7_2025_battery
+            name: "Tandb\xF8rste Oral-B"
+            icon: mdi:tooth-outline
+      - type: vertical-stack
+        cards:
+        - type: markdown
+          content: '
+
+            https://www.astma-allergi.dk/dagens-pollental/?s='
+          title: Se dagens pollental
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          layout:
+            grid-template-columns: repeat(2, 1fr)
+            grid-auto-flow: row
+          cards:
+          - type: conditional
+            conditions:
+            - condition: state
+              entity: sensor.vis_birk_chip
+              state: 'True'
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.birk_pollen_niveau
+              primary: 'Birk: {{ states(''sensor.birk_pollen_niveau'') }} {% set t
+                = states(''sensor.birk_pollen_seneste'') %} {% if t not in [''unknown'',
+                ''unavailable'', ''none'', None] %} ({{ t }}) {% endif %}
+
+                '
+              icon: mdi:tree
+              icon_color: "{% set s = states('sensor.birk_pollen_niveau') %} {% if\
+                \ s == 'Lav' %} green {% elif s == 'Moderat' %} amber {% elif s ==\
+                \ 'H\xF8j' %} red {% else %} grey {% endif %}\n"
+          - type: conditional
+            conditions:
+            - condition: state
+              entity: sensor.vis_bynke_chip
+              state: 'True'
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.bynke_pollen_niveau
+              primary: 'Bynke: {{ states(''sensor.bynke_pollen_niveau'') }} {% set
+                t = states(''sensor.bynke_pollen_seneste'') %} {% if t not in [''unknown'',
+                ''unavailable'', ''none'', None] %} ({{ t }}) {% endif %}
+
+                '
+              icon: mdi:grass
+              icon_color: "{% set s = states('sensor.bynke_pollen_niveau') %} {% if\
+                \ s == 'Lav' %} green {% elif s == 'Moderat' %} amber {% elif s ==\
+                \ 'H\xF8j' %} red {% else %} grey {% endif %}\n"
+          - type: conditional
+            conditions:
+            - condition: state
+              entity: sensor.vis_el_chip
+              state: 'True'
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.el_pollen_niveau
+              primary: 'El: {{ states(''sensor.el_pollen_niveau'') }} {% set t = states(''sensor.el_pollen_seneste'')
+                %} {% if t not in [''unknown'', ''unavailable'', ''none'', None] %}
+                ({{ t }}) {% endif %}
+
+                '
+              icon: mdi:tree-outline
+              icon_color: "{% set s = states('sensor.el_pollen_niveau') %} {% if s\
+                \ == 'Lav' %} green {% elif s == 'Moderat' %} amber {% elif s == 'H\xF8\
+                j' %} red {% else %} grey {% endif %}\n"
+          - type: conditional
+            conditions:
+            - condition: state
+              entity: sensor.vis_elm_chip
+              state: 'True'
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.elm_pollen_niveau
+              primary: 'Elm: {{ states(''sensor.elm_pollen_niveau'') }} {% set t =
+                states(''sensor.elm_pollen_seneste'') %} {% if t not in [''unknown'',
+                ''unavailable'', ''none'', None] %} ({{ t }}) {% endif %}
+
+                '
+              icon: mdi:tree-outline
+              icon_color: "{% set s = states('sensor.elm_pollen_niveau') %} {% if\
+                \ s == 'Lav' %} green {% elif s == 'Moderat' %} amber {% elif s ==\
+                \ 'H\xF8j' %} red {% else %} grey {% endif %}\n"
+          - type: conditional
+            conditions:
+            - condition: state
+              entity: sensor.vis_alternaria_chip
+              state: 'True'
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.alternaria_pollen_niveau
+              primary: 'Alternaria: {{ states(''sensor.alternaria_pollen_niveau'')
+                }} {% set t = states(''sensor.alternaria_seneste'') %} {% if t not
+                in [''unknown'', ''unavailable'', ''none'', None] %} ({{ t }}) {%
+                endif %}
+
+                '
+              icon: mdi:bacteria
+              icon_color: "{% set s = states('sensor.alternaria_pollen_niveau') %}\
+                \ {% if s == 'Lav' %} green {% elif s == 'Moderat' %} amber {% elif\
+                \ s == 'H\xF8j' %} red {% else %} grey {% endif %}\n"
+          - type: conditional
+            conditions:
+            - condition: state
+              entity: sensor.vis_cladosporium_chip
+              state: 'True'
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.cladosporium_pollen_niveau
+              primary: 'Cladosporium: {{ states(''sensor.cladosporium_pollen_niveau'')
+                }} {% set t = states(''sensor.cladosporium_seneste'') %} {% if t not
+                in [''unknown'', ''unavailable'', ''none'', None] %} ({{ t }}) {%
+                endif %}
+
+                '
+              icon: mdi:bacteria-outline
+              icon_color: "{% set s = states('sensor.cladosporium_pollen_niveau')\
+                \ %} {% if s == 'Lav' %} green {% elif s == 'Moderat' %} amber {%\
+                \ elif s == 'H\xF8j' %} red {% else %} grey {% endif %}\n"
+          - type: conditional
+            conditions:
+            - condition: state
+              entity: sensor.vis_graes_chip
+              state: 'True'
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.graes_pollen_niveau
+              primary: "Gr\xE6s: {{ states('sensor.graes_pollen_niveau') }} {% set\
+                \ t = states('sensor.graes_pollen_seneste') %} {% if t not in ['unknown',\
+                \ 'unavailable', 'none', None] %} ({{ t }}) {% endif %}\n"
+              icon: mdi:flower
+              icon_color: "{% set s = states('sensor.graes_pollen_niveau') %} {% if\
+                \ s == 'Lav' %} green {% elif s == 'Moderat' %} amber {% elif s ==\
+                \ 'H\xF8j' %} red {% else %} grey {% endif %}\n"
+          - type: conditional
+            conditions:
+            - condition: state
+              entity: sensor.vis_hassel_chip
+              state: 'True'
+            card:
+              type: custom:mushroom-template-card
+              entity: sensor.hassel_pollen_niveau
+              primary: 'Hassel: {{ states(''sensor.hassel_pollen_niveau'') }} {% set
+                t = states(''sensor.hassel_pollen_seneste'') %} {% if t not in [''unknown'',
+                ''unavailable'', ''none'', None] %} ({{ t }}) {% endif %}
+
+                '
+              icon: mdi:leaf
+              icon_color: "{% set s = states('sensor.hassel_pollen_niveau') %} {%\
+                \ if s == 'Lav' %} green {% elif s == 'Moderat' %} amber {% elif s\
+                \ == 'H\xF8j' %} red {% else %} grey {% endif %}\n"
+      - type: vertical-stack
+        cards:
+        - type: picture
+          image: /local/images/lovelace/kalender.png
+          tap_action:
+            action: none
+          hold_action:
+            action: none
+        - type: custom:atomic-calendar-revive
+          name: null
+          enableModeChange: true
+          entities:
+          - entity: calendar.family
+          - entity: calendar.kalender
+          - entity: calendar.kimgnavpot_gmail_com
+      - type: conditional
+        conditions:
+        - entity: sensor.washing_machine_status
+          state: I brug
+        card:
+          type: vertical-stack
+          cards:
+          - type: picture-elements
+            elements:
+            - type: image
+              entity: sensor.program_phase
+              image: /local/images/vaskemaskine/wash.png
+              state_image:
+                Vask: /local/images/vaskemaskine/wash-on.png
+              style:
+                top: 33%
+                left: 51%
+                width: 20%
+                image-rendering: crisp
+            - type: image
+              entity: sensor.program_phase
+              image: /local/images/vaskemaskine/rinse.png
+              state_image:
+                Skyldning: /local/images/vaskemaskine/rinse-on.png
+              style:
+                top: 33%
+                left: 69%
+                width: 20%
+                image-rendering: crisp
+            - type: image
+              entity: sensor.program_phase
+              image: /local/images/vaskemaskine/spin.png
+              state_image:
+                Centrifugering: /local/images/vaskemaskine/spin-on.png
+              style:
+                top: 33%
+                left: 87%
+                width: 20%
+                image-rendering: crisp
+            - type: image
+              entity: sensor.washing_machine_status
+              image: /local/images/vaskemaskine/wifi.png
+              state_image:
+                I brug: /local/images/vaskemaskine/wifi-on.png
+              style:
+                top: 73%
+                left: 32%
+                width: 10%
+                image-rendering: crisp
+            - type: image
+              entity: binary_sensor.washing_machine_door
+              image: /local/images/vaskemaskine/lock.png
+              state_image:
+                'on': /local/images/vaskemaskine/lock-on.png
+              style:
+                top: 73%
+                left: 45%
+                width: 10%
+                image-rendering: crisp
+            - type: state-label
+              entity: sensor.kickoftime
+              prefix: ' '
+              style:
+                color: '#555'
+                font-family: segment7
+                font-size: 50px
+                left: 95%
+                top: 74%
+                transform: translate(-100%,-50%)
+            - type: state-label
+              entity: sensor.washing_machine_remaining_time
+              style:
+                color: '#8df427'
+                font-family: segment7
+                font-size: 50px
+                left: 95%
+                top: 74%
+                transform: translate(-100%,-50%)
+            image: /local/images/vaskemaskine/hass-miele-card-bg.png
+      - type: conditional
+        conditions:
+        - condition: numeric_state
+          entity: sensor.uv_dmi_dagens_maks
+          above: 2
+        card:
+          type: custom:apexcharts-card
+          experimental:
+            color_threshold: true
+          apex_config:
+            chart:
+              height: 170px
+            legend:
+              show: false
+            yaxis:
+              min: 0
+              max: 8
+              tickAmount: 4
+            stroke:
+              width: 4
+              curve: smooth
+            markers:
+              size: 0
+          header:
+            show: true
+            title: UV-indeks i dag
+            show_states: true
+            colorize_states: true
+          graph_span: 24h
+          span:
+            start: day
+          now:
+            show: true
+            label: Nu
+          series:
+          - entity: sensor.uv_dmi_aktuel
+            name: "Nuv\xE6rende UV"
+            type: line
+            color: '#f9c74f'
+            float_precision: 1
+            show:
+              in_chart: false
+              in_header: true
+              legend_value: false
+            data_generator: 'return [[new Date().getTime(), Number(entity.state)]];
+
+              '
+          - entity: sensor.uv_dmi_dagens_maks
+            name: Max UV i dag
+            type: line
+            color: '#f3722c'
+            float_precision: 1
+            show:
+              in_chart: false
+              in_header: true
+              legend_value: false
+            data_generator: 'return [[new Date().getTime(), Number(entity.state)]];
+
+              '
+          - entity: sensor.uv_dmi
+            name: UV forventet
+            type: line
+            float_precision: 1
+            show:
+              in_header: false
+              legend_value: false
+            color_threshold:
+            - value: 0
+              color: '#6dbb45'
+            - value: 3
+              color: '#ff7a00'
+            - value: 6
+              color: '#b00020'
+            data_generator: "const rows = entity.attributes.List || [];\nreturn rows.map(r\
+              \ => {\n  return [\n    new Date(r.Time.replace(' ', 'T')).getTime(),\n\
+              \    Number(r.UVcloud)\n  ];\n});\n"
+    - title: Kamera
+      path: kamera
+      icon: mdi:camera
+      badges: []
+      cards:
+      - type: markdown
+        content: "## D\xF8rklokken"
+      - type: picture
+        tap_action:
+          action: none
+        image: https://mffvcqkaw2uttwo2741nezi2wfrce993.ui.nabu.casa/local/snapshot/snapshot_thecloud_ip_kamera_indkorsels.jpg?v=1
+        hold_action:
+          action: none
+      - type: markdown
+        content: http://thecloud:5000/webman/3rdparty/SurveillanceStation/
+        title: Se optagelser fra Synology
+      - type: vertical-stack
+        cards:
+        - show_state: true
+          show_name: false
+          camera_view: auto
+          type: picture-entity
+          entity: camera.reolink_rlc_1224a
+        title: "Live fra indk\xF8relsen"
+      - type: vertical-stack
+        cards:
+        - show_state: true
+          show_name: false
+          camera_view: auto
+          type: picture-entity
+          entity: camera.ip_kamera_hoveddor
+        title: "Live fra Hovedd\xF8ren"
+      - type: vertical-stack
+        cards:
+        - show_state: true
+          show_name: false
+          camera_view: auto
+          type: picture-entity
+          entity: camera.ip_kamera_terrassen
+        title: Live fra terrasse
+    - title: Personer
+      path: personer
+      icon: mdi:account-multiple-check
+      badges: []
+      cards:
+      - type: horizontal-stack
+        cards:
+        - type: picture-elements
+          image: /local/images/person/kim512x512.jpg
+          elements:
+          - type: state-label
+            entity: person.kim_vognsen
+            style:
+              left: 0
+              bottom: 0
+              pointer-events: none
+              line-height: 1.1em
+              font-size: 1.1em
+              background-color: rgba(0, 0, 0, 0.4)
+              width: 100%
+              transform: initial
+              padding: 0 2px
+          - type: state-label
+            entity: sensor.kims_iphone_battery_level
+            title: sensor.kims_iphone_battery_level
+            style:
+              left: 0
+              top: 0
+              padding: 0 8px
+              pointer-events: none
+              transform: initial
+              line-height: 2em
+              font-size: 1.1em
+          - type: state-icon
+            entity: sensor.kims_iphone_battery_level
+            style:
+              right: 0
+              top: 2%
+              pointer-events: none
+              transform: initial
+              line-height: 2em
+              font-size: 1.1em
+              --paper-item-icon-color: white
+        - type: picture-elements
+          image: /local/images/person/gitte512x512.jpg
+          elements:
+          - type: state-label
+            entity: person.gitte_vognsen
+            style:
+              left: 0
+              bottom: 0
+              pointer-events: none
+              line-height: 1.1em
+              font-size: 1.1em
+              background-color: rgba(0, 0, 0, 0.4)
+              width: 100%
+              transform: initial
+              padding: 0 2px
+          - type: state-label
+            entity: sensor.gittes_iphone_battery_level
+            title: sensor.gittes_iphone_battery_level
+            style:
+              left: 0
+              top: 0
+              padding: 0 8px
+              pointer-events: none
+              transform: initial
+              line-height: 2em
+              font-size: 1.1em
+          - type: state-icon
+            entity: sensor.gittes_iphone_battery_level
+            style:
+              right: 0
+              top: 2%
+              pointer-events: none
+              transform: initial
+              line-height: 2em
+              font-size: 1.1em
+              --paper-item-icon-color: white
+        - type: picture-elements
+          image: /local/images/person/matias512x512.jpg
+          elements:
+          - type: state-label
+            entity: device_tracker.be2029
+            style:
+              left: 0
+              bottom: 0
+              pointer-events: none
+              line-height: 1.1em
+              font-size: 1.1em
+              background-color: rgba(0, 0, 0, 0.4)
+              width: 100%
+              transform: initial
+              padding: 0 2px
+        - type: picture-elements
+          image: /local/images/person/jonatan512x512.jpg
+          elements:
+          - type: state-label
+            style:
+              left: 0
+              bottom: 0
+              pointer-events: none
+              line-height: 1.1em
+              font-size: 1.1em
+              background-color: rgba(0, 0, 0, 0.4)
+              width: 100%
+              transform: initial
+              padding: 0 2px
+            entity: device_tracker.oneplus_12
+      - type: horizontal-stack
+        cards:
+        - type: glance
+          entities:
+          - entity: person.gitte_vognsen
+            name: Gitte
+          - entity: sensor.gitte_iphone_17_pro_cloud_interval
+          - entity: sensor.gitte_iphone_17_pro_cloud_zone_distance
+            name: Distance
+          - entity: sensor.gitte_iphone_17_pro_cloud_travel_time
+            name: TravTime
+          - entity: sensor.gitte_iphone_17_pro_cloud_next_update
+            name: NextUpdt
+          show_icon: true
+      - type: horizontal-stack
+        cards:
+        - type: glance
+          entities:
+          - entity: person.kim_vognsen
+            name: Kims
+          - entity: sensor.kims_iphone_17_pro_cloud_interval
+          - entity: sensor.kims_iphone_17_pro_cloud_zone_distance
+            name: Distance
+          - entity: sensor.kims_iphone_17_pro_cloud_travel_time
+            name: TravTime
+          - entity: sensor.kims_iphone_17_pro_cloud_next_update
+            name: NextUpdt
+          show_icon: true
+      - type: entities
+        entities:
+        - entity: input_boolean.party_mode
+        - entity: input_boolean.hold_lyset_tand_pa_terrasse
+        - entity: input_boolean.guest_mode
+        - entity: input_boolean.holiday_all_mode
+        - entity: input_boolean.holiday_mode
+        - entity: input_boolean.fyringssaeson
+        - entity: input_boolean.power_consumption_mode
+        - entity: input_boolean.rog_alarm
+        - entity: input_boolean.notifikation_foraeldre
+        - entity: input_boolean.home_alone
+        - entity: switch.presence_simulation
+        - entity: input_boolean.arbejde_mode
+        title: Mode
+      - type: entities
+        entities:
+        - entity: input_datetime.sluk_lyset_i_bryggers_kl
+          name: Sluk lyset i bryggers
+        - entity: input_datetime.taend_lys_kl_om_aften
+          name: "T\xE6nd lyset i stuen n\xE5r vi ikke er hjemme"
+        - entity: input_datetime.sluk_lys_kl_om_natten
+          name: "Sluk lyset i stuen n\xE5r vi ikke er hjemme"
+        - entity: input_datetime.sluk_lyskaede_i_carport
+        title: "S\xE6t klokken"
+      - type: entities
+        entities:
+        - entity: input_number.vaelg_hojeste_lux_for_lys_slukker
+      - type: logbook
+        hours_to_show: 24
+        title: Logbog for device_tracker -  hvor er vi
+        target:
+          entity_id:
+          - device_tracker.be2029
+          - device_tracker.gitte_iphone_17_pro_cloud_gitte_iphone_17_pro_cloud_gitte_iphone_17_pro_cloud
+          - device_tracker.gittes_iphone_2
+          - device_tracker.kims_iphone17
+          - device_tracker.kims_iphone_17_pro_cloud
+          - device_tracker.oneplus_12
+          - device_tracker.oneplus_nord_n10_5g
+          - device_tracker.unifi_default_16_8c_f6_c0_cb_3d
+          - device_tracker.gittes_iphone_unifi
+        name_detail: auto
+      - type: logbook
+        hours_to_show: 24
+        title: Logbog for person
+        name_detail: auto
+        target:
+          entity_id:
+          - person.kim_vognsen
+          - person.gitte_vognsen
+          - person.matias_romer
+          - person.jonatan
+      - type: vertical-stack
+        cards:
+        - type: tile
+          entity: device_tracker.kims_iphone17
+          name: Kims mobil
+          vertical: false
+          features_position: bottom
+        - type: tile
+          entity: device_tracker.gittes_iphone_unifi
+          name: Gittes mobil
+          vertical: false
+          features_position: bottom
+        - type: tile
+          entity: device_tracker.oneplus_12
+          name: Jonatans mobil
+          features_position: bottom
+          vertical: false
+        - type: tile
+          entity: device_tracker.oneplus_nord_n10_5g
+          name: Matias mobil?
+          features_position: bottom
+          vertical: false
+        - type: tile
+          entity: device_tracker.oneplus_nord_n10_5g_2
+          name: Matias mobil?
+          features_position: bottom
+          vertical: false
+    - theme: Backend-selected
+      title: Affald
+      path: affald
+      icon: mdi:trash-can-outline
+      badges: []
+      cards:
+      - type: markdown
+        content: https://selvbetjening.vestfor.dk/Adresse/VisAdresseInfo?kommunekode-search=165&address-search=Hasselhaven%2C+2600+Glostrup&number-search=20&address-selected-vejkode=161&address-selected-id=
+        title: Se mit affald eller bestil afhentning
+      - type: calendar
+        entities:
+        - calendar.storskrald
+        - calendar.papir_plast_mdk
+        - calendar.pap
+        - calendar.metal_og_glas
+        - calendar.mad_og_rest
+        - calendar.haveaffald
+        initial_view: dayGridMonth
+      - type: custom:auto-entities
+        card:
+          type: entities
+          title: Affald og genbrug
+          show_header_toggle: false
+          header:
+            type: picture
+            image: /local/images/headers/affald500x100.jpg
+        filter:
+          include:
+          - entity_id: sensor.*affald*
+        sort:
+          method: attribute
+          numeric: true
+          attribute: days
+    - title: Car
+      path: car
+      icon: mdi:car-outline
+      badges: []
+      cards:
+      - square: false
+        columns: 1
+        type: grid
+        cards:
+        - type: markdown
+          content: '## Benzin priser'
+        - type: entities
+          entities:
+          - entity: sensor.circle_k_albertslund_miles_95
+            image: /local/images/fuellogo/ic_circlek.png
+          - entity: sensor.ingo_albertslund_holsbjergvej_benzin_95
+            image: /local/images/fuellogo/ic_ingo.png
+          - entity: sensor.shell_express_albertslund_shell_fuelsave_95_oktan
+            image: /local/images/fuellogo/ic_shell.png
+          - entity: sensor.albertslund_blyfri_95_e10
+            name: UNO-X Albertslund
+            image: /local/images/fuellogo/ic_uno_x.png
+    - title: landroid
+      path: landroid
+      icon: mdi:robot-mower
+      badges: []
+      cards:
+      - card:
+          show_header_toggle: false
+          title: Mower
+          type: entities
+        filter:
+          exclude: null
+          include:
+          - entity_id: '*.bob*'
+        type: custom:auto-entities
+      - type: tile
+        entity: lawn_mower.bob
+        name: Bob
+        icon: mdi:robot-mower
+        tap_action:
+          action: more-info
+    - title: Vaskemaskine
+      path: vaskemaskine
+      icon: mdi:washing-machine
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - type: picture-elements
+          elements:
+          - type: image
+            entity: sensor.program_phase
+            image: /local/images/vaskemaskine/wash.png
+            state_image:
+              Vask: /local/images/vaskemaskine/wash-on.png
+            style:
+              top: 33%
+              left: 51%
+              width: 20%
+              image-rendering: crisp
+          - type: image
+            entity: sensor.program_phase
+            image: /local/images/vaskemaskine/rinse.png
+            state_image:
+              Skyldning: /local/images/vaskemaskine/rinse-on.png
+            style:
+              top: 33%
+              left: 69%
+              width: 20%
+              image-rendering: crisp
+          - type: image
+            entity: sensor.program_phase
+            image: /local/images/vaskemaskine/spin.png
+            state_image:
+              Centrifugering: /local/images/vaskemaskine/spin-on.png
+            style:
+              top: 33%
+              left: 87%
+              width: 20%
+              image-rendering: crisp
+          - type: image
+            entity: sensor.washing_machine_status
+            image: /local/images/vaskemaskine/wifi.png
+            state_image:
+              I brug: /local/images/vaskemaskine/wifi-on.png
+            style:
+              top: 73%
+              left: 32%
+              width: 10%
+              image-rendering: crisp
+          - type: image
+            entity: binary_sensor.washing_machine_door
+            image: /local/images/vaskemaskine/lock.png
+            state_image:
+              'on': /local/images/vaskemaskine/lock-on.png
+            style:
+              top: 73%
+              left: 45%
+              width: 10%
+              image-rendering: crisp
+          - type: state-label
+            entity: sensor.kickoftime
+            prefix: ' '
+            style:
+              color: '#555'
+              font-family: segment7
+              font-size: 50px
+              left: 95%
+              top: 74%
+              transform: translate(-100%,-50%)
+          - type: state-label
+            entity: sensor.washing_machine_remaining_time
+            style:
+              color: '#8df427'
+              font-family: segment7
+              font-size: 50px
+              left: 95%
+              top: 74%
+              transform: translate(-100%,-50%)
+          image: /local/images/vaskemaskine/hass-miele-card-bg.png
+        - type: conditional
+          conditions:
+          - entity: sensor.washing_machine_status
+            state_not: 'off'
+          card:
+            type: entities
+            entities:
+            - entity: sensor.kickoftime
+              name: Starttidspunkt
+              icon: mdi:clock
+            - entity: sensor.finishtime
+              name: Forventet sluttid
+              icon: mdi:clock
+            - entity: sensor.washing_machine_remaining_time
+              name: Tid tilbage
+              icon: mdi:clock
+            - entity: sensor.washing_machine_elapsed_time
+              name: Forbrugt tid
+              icon: mdi:clock
+            - entity: sensor.progress
+              name: Fremskridt
+            - entity: binary_sensor.washing_machine_door
+              name: null
+              icon: mdi:door
+            - entity: binary_sensor.washing_machine_failure
+              name: Fejl
+              icon: mdi:message-alert
+            - entity: binary_sensor.washing_machine_info
+              name: Status
+            - entity: sensor.washing_machine_program_id
+              name: Program valg
+              icon: mdi:clock
+            - entity: sensor.washing_machine_status
+              name: Status
+            - entity: sensor.program_type
+              name: Program type
+            - entity: sensor.program_phase
+              name: Programafase
+            - entity: sensor.spinningspeed_phase
+              name: Centrifugerns hastighed
+            - entity: sensor.currentwaterconsumption
+              name: "Nuv\xE6rende vandforbrug"
+            - entity: sensor.currentenergyconsumption
+              name: "Nuv\xE6rende str\xF8mforbrug"
+            - entity: sensor.energyforecast
+              name: "Forventet str\xF8mforbrug"
+            state_color: false
+      - type: entities
+        entities:
+        - entity: sensor.aktuel_vandforbrug_pa_vaskemaskine
+        - entity: sensor.vaskemaskine_vandforbrug_daily_water_consumption
+        - entity: sensor.vaskemaskine_vandforbrug_weekly_water_consumption
+        - entity: sensor.vaskemaskine_vandforbrug_monthly_water_consumption
+        - entity: sensor.vaskemaskine_vandforbrug_yearly_water_consumption
+        title: Test af vandforbrug
+    - title: Postkassen
+      path: postkassen
+      icon: mdi:mailbox
+      badges: []
+      cards:
+      - type: custom:button-card
+        entity: input_boolean.post_modtaget
+        color: white
+        show_state: false
+        tap_action: none
+        state:
+        - value: 'on'
+          color: yellow
+          icon: mdi:mailbox
+          name: "[[[\n  var time_delivered = states[\"input_datetime.post_sidst_regiestreret\"\
+            ].state;\n  return 'Mail delivered at ' + time_delivered \n]]]\n"
+        - value: 'off'
+          icon: mdi:mailbox-open-up-outline
+          name: Ingen post i dag!
+    - title: Grill
+      path: grill
+      icon: mdi:grill
+      badges: []
+      cards:
+      - type: entities
+        entities:
+        - entity: sensor.meater_probe_ambient
+        - entity: sensor.meater_probe_cook_state
+        - entity: sensor.meater_probe_cooking
+        - entity: sensor.meater_probe_elapsed_time
+        - entity: sensor.meater_probe_internal
+        - entity: sensor.meater_probe_peak
+        - entity: sensor.meater_probe_remaining_time
+        - entity: sensor.meater_probe_target
+      - type: custom:auto-entities
+        card:
+          type: entities
+          title: Meater temperatur oversigt
+          show_header_toggle: false
+        filter:
+          include:
+          - options: {}
+            entity_id: '*meater*'
+        sort:
+          method: attribute
+          numeric: true
+          attribute: days
+    - theme: Backend-selected
+      title: Media kabinet
+      path: media-kabinet
+      icon: mdi:film
+      badges: []
+      cards:
+      - type: grid
+        cards:
+        - type: grid
+          cards:
+          - type: conditional
+            conditions:
+            - entity: media_player.apple_tv_stuen
+              state: idle
+            card:
+              type: custom:mini-media-player
+              entity: media_player.apple_tv_stuen
+          - type: conditional
+            conditions:
+            - condition: state
+              entity: media_player.apple_tv_kokken
+              state: idle
+            card:
+              type: custom:mini-media-player
+              entity: media_player.apple_tv_kokken
+          columns: 1
+          square: false
+        - type: grid
+          cards:
+          - type: picture
+            tap_action:
+              action: call-service
+              service: script.select_netflix
+              service_data: {}
+              target: {}
+            hold_action:
+              action: call-service
+              service: script.select_netflix
+              service_data: {}
+              target: {}
+            image: /local/images/streaming/netflix.png
+          - type: picture
+            tap_action:
+              action: call-service
+              service: script.select_hbo
+              service_data: {}
+              target: {}
+            hold_action:
+              action: call-service
+              service: script.select_hbo
+              service_data: {}
+              target: {}
+            image: /local/images/streaming/hbo-nordic.png
+          - type: picture
+            image: /local/images/streaming/dr-tv.png
+            tap_action:
+              action: call-service
+              service: script.select_dr
+              service_data: {}
+              target: {}
+            hold_action:
+              action: call-service
+              service: script.select_dr
+              service_data: {}
+              target: {}
+          - type: picture
+            tap_action:
+              action: call-service
+              service: script.select_tv2
+              service_data: {}
+              target: {}
+            hold_action:
+              action: call-service
+              service: script.select_tv2
+              service_data: {}
+              target: {}
+            image: /local/images/streaming/tv2play.png
+          - type: picture
+            tap_action:
+              action: call-service
+              service: script.select_disney
+              service_data: {}
+              target: {}
+            hold_action:
+              action: call-service
+              service: script.select_disney
+              service_data: {}
+              target: {}
+            image: /local/images/streaming/disney.png
+          - type: picture
+            tap_action:
+              action: call-service
+              service: script.select_plex
+              service_data: {}
+              target: {}
+            hold_action:
+              action: call-service
+              service: script.select_plex
+              service_data: {}
+              target: {}
+            image: /local/images/streaming/plex.png
+          - type: picture
+            tap_action:
+              action: call-service
+              service: script.select_youtube
+              service_data: {}
+              target: {}
+            hold_action:
+              action: call-service
+              service: script.select_youtube
+              service_data: {}
+              target: {}
+            image: /local/images/streaming/youtube.png
+          - type: picture
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            image: /local/images/streaming/spotify.png
+          - type: picture
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+            image: /local/images/streaming/yousee.png
+          columns: 0
+          square: false
+        - type: grid
+          cards:
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: toggle
+            icon: mdi:television
+            entity: script.stuen_tv_on
+            hold_action:
+              action: more-info
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: toggle
+            icon: mdi:arrow-up
+            entity: script.remote_arrow_up
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: toggle
+            icon: mdi:lightbulb-group
+            entity: light.alt_lys_i_stuen
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: toggle
+            icon: mdi:arrow-left
+            entity: script.remote_arrow_left
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: toggle
+            icon: mdi:square-rounded
+            entity: script.remote_select
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: toggle
+            icon: mdi:arrow-right
+            entity: script.remote_arrow_right
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: toggle
+            icon: mdi:menu
+            entity: script.remote_menu
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: toggle
+            icon: mdi:arrow-down
+            entity: script.remote_arrow_down
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: toggle
+            icon: mdi:home
+            entity: script.remote_home
+        - color: none
+          type: entities
+          entities:
+          - entity: input_select.media_cabinet
+          show_header_toggle: true
+        square: false
+        columns: 1
+    - type: sections
+      max_columns: 4
+      title: Home Heart
+      path: home-heart
+      icon: mdi:home-heart
+      sections:
+      - type: grid
+        cards:
+        - type: heading
+          heading: New section
+        - square: false
+          type: grid
+          columns: 2
+          cards:
+          - type: custom:mushroom-entity-card
+            entity: sensor.daily_energy
+            name: Aktuelt elforbrug
+            fill_container: true
+          - type: custom:mushroom-entity-card
+            entity: sensor.daily_energy
+            name: "Dagens str\xF8mforbrug"
+            fill_container: true
+          - type: custom:mushroom-entity-card
+            entity: sensor.hvornar_er_strommen_billigst
+            name: Billigste time
+            fill_container: true
+          - type: custom:mushroom-entity-card
+            entity: sensor.billigste_benzin_95_tekst
+            name: Billigste benzin pris
+            icon: mdi:gas-station
+            fill_container: true
+          - type: custom:mushroom-entity-card
+            entity: sensor.io_series_6_7_2025_battery
+            name: Oral-B
+            icon: mdi:tooth-outline
+            fill_container: true
+        - type: entities
+          entities:
+          - entity: sensor.daily_energy
+            name: "Dagens str\xF8mforbrug"
+          - entity: sensor.el_dagspris_estimat
+          - entity: sensor.hvornar_er_strommen_billigst
+            name: "Hvorn\xE5r er str\xF8mmen billigst"
+          - entity: sensor.billigste_benzin_95_tekst
+            name: Billigste benzin pris
+            icon: mdi:gas-station
+          - entity: sensor.io_series_6_7_2025_battery
+            name: Oral-B
+            icon: mdi:tooth-outline
+        - square: false
+          type: grid
+          columns: 1
+          cards:
+          - type: picture
+            image: /local/images/lovelace/kalender.png
+            tap_action:
+              action: none
+            hold_action:
+              action: none
+          - type: custom:atomic-calendar-revive
+            enableModeChange: true
+            entities:
+            - entity: calendar.family
+            - entity: calendar.kalender
+            - entity: calendar.kimgnavpot_gmail_com
+      - type: grid
+        cards:
+        - type: heading
+          heading: New section
+      - type: grid
+        cards:
+        - type: heading
+          heading: New section
+      badges:
+      - type: entity
+        show_name: false
+        show_state: true
+        show_icon: true
+        entity: person.kim_vognsen
+        show_entity_picture: true
+      - type: entity
+        show_name: false
+        show_state: true
+        show_icon: true
+        entity: person.gitte_vognsen
+        show_entity_picture: true
+      - type: entity
+        show_name: false
+        show_state: true
+        show_icon: true
+        entity: person.jonatan
+        show_entity_picture: true
+      - type: entity
+        show_name: false
+        show_state: true
+        show_icon: true
+        entity: person.matias_romer
+        show_entity_picture: true
+      header:
+        card:
+          type: markdown
+          content: "type: markdown\ncontent: >\n  {# Navn fra HASS frontend #}\n \
+            \ {% set name = user.split(' ')[0] %}\n\n  {# Tid p\xE5 dagen #}\n  {%\
+            \ set hour = now().hour %}\n  {% set greeting = \n      'Godmorgen' if\
+            \ hour < 10 \n      else 'God eftermiddag' if hour < 18 \n      else 'Godaften'\
+            \ %}\n\n  {# Ugedag #}\n  {% set weekday_names = ['Mandag','Tirsdag','Onsdag','Torsdag','Fredag','L\xF8\
+            rdag','S\xF8ndag'] %}\n  {% set weekday = weekday_names[now().weekday()]\
+            \ %}\n\n  {# Temperatur #}\n  {% set temp = states('sensor.sonoff_weather_hoveddor_temperature')\
+            \ %}\n  {% set temp_text = temp ~ '\xB0C' if temp not in ['unknown','unavailable','']\
+            \ else 'ukendt temperatur' %}\n\n  {# Vejrtekst #}\n  {% set weather_state\
+            \ = states('weather.hasselhaven') %}\n  {% set weather_text =\n      'solrigt'\
+            \ if weather_state in ['sunny','clear']\n      else 'let skyet' if weather_state\
+            \ in ['partlycloudy','cloudy']\n      else 'regnfuldt' if weather_state\
+            \ in ['rainy','pouring']\n      else 'overskyet' if weather_state in ['overcast']\n\
+            \      else weather_state %}\n\n  {# UV-index #}\n  {% set uv = states('sensor.openuv_current_uv_index')\
+            \ %}\n  {% set uv_level =\n      'lavt' if uv | float(0) < 3\n      else\
+            \ 'moderat' if uv | float(0) < 6\n      else 'h\xF8jt' %}\n\n  {# Str\xF8\
+            mdata #}\n  {% set cheapest_3h = states('sensor.billigste_3_timer') %}\n\
+            \  {% set daily_energy = states('sensor.daily_energy') %}\n\n  ### {{\
+            \ greeting }}, {{ name }} \U0001F44B\n\n  I dag er **{{ weekday }} den\
+            \ {{ '%02d'|format(now().day) }}-{{ '%02d'|format(now().month) }}-{{ now().year\
+            \ }}.**\n\n  Udenfor er der **{{ temp_text }}**, og vejret er **{{ weather_text\
+            \ }}**.\n\n  {% if uv not in ['unknown','unavailable',''] %}\n  UV-indekset\
+            \ er **{{ uv }}** ({{ uv_level }}).\n  {% endif %}\n\n  {% if cheapest_3h\
+            \ not in ['unknown','unavailable','Ingen prisdata',''] %}\n  Str\xF8mmen\
+            \ er billigst i 3 sammenh\xE6ngende timer **{{ cheapest_3h }}**.\n  {%\
+            \ endif %}\n\n  {% if daily_energy not in ['unknown','unavailable','']\
+            \ %}\n  Dagens str\xF8mforbrug indtil nu er **{{ daily_energy }} kWh**.\n\
+            \  {% endif %}"
+kind: dashboard_settings

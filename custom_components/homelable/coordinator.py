@@ -80,6 +80,7 @@ from .const import (
     ZIGBEE_SOURCE_ZHA,
     ZIGBEE_SOURCES,
 )
+from .documents import DocumentManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -270,6 +271,9 @@ class HomelableCoordinator(DataUpdateCoordinator):
         self.racks_store: Store = Store(
             hass, STORAGE_VERSION_RACKS, STORAGE_KEY_RACKS
         )
+        # The documentation space reads the inventory, canvases and racks
+        # through this coordinator, and is told when one of them is deleted.
+        self.documents = DocumentManager(hass, self)
         # Multi-design canvas: `_canvases` maps design_id -> canvas dict;
         # `_designs` is the ordered list of design metadata. Both are loaded
         # (and legacy single-canvas data migrated) lazily via _ensure_loaded.
@@ -283,8 +287,15 @@ class HomelableCoordinator(DataUpdateCoordinator):
         self._service_check_unsub: Callable[[], None] | None = None
         self._periodic_scan_unsub: Callable[[], None] | None = None
         self._proxmox_sync_unsub: Callable[[], None] | None = None
+        # One cap on in-flight status probes, shared by the periodic refresh and
+        # "Check now", so a burst of WS requests can't fork `ping`s past it
+        # (issue #73: unbounded pings got HA restarted by the watchdog).
+        self._status_sem = asyncio.Semaphore(STATUS_CHECK_CONCURRENCY)
+        # In-flight manual checks, keyed by device: concurrent "Check now"
+        # requests for the same device await one probe instead of each forking.
+        self._manual_checks: dict[str, asyncio.Task[tuple[dict[str, Any], str]]] = {}
 
-    # ─── Status checks (periodic) ────────────────────────────────────────────
+    # ─── Status checks (periodic)────────────────────────────────────────────
 
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
         """Check every device once and fan the result out to its nodes.
@@ -305,26 +316,110 @@ class HomelableCoordinator(DataUpdateCoordinator):
         # and blow past HA's 60s setup deadline (issue #51 → CancelledError at
         # startup); fully unbounded forks one `ping` per node at once, which
         # starves small hosts and gets HA restarted by the watchdog (issue #73).
-        sem = asyncio.Semaphore(STATUS_CHECK_CONCURRENCY)
-
         async def _bounded(check: str, target: Any, ip: Any) -> dict[str, Any]:
-            async with sem:
+            async with self._status_sem:
                 return await status_checker.check_node(
                     check, target, ip, allowed_networks=allowed_networks
                 )
 
         targets = self._check_targets()
-        tasks = []
-        for _, facts, _ in targets:
-            if _is_wireless(facts.get("type")):
-                # Zigbee / Z-Wave devices are one-shot mesh imports; no live check.
-                check = "none"
-            else:
-                check = facts.get("check_method") or "ping"
-            target = facts.get("check_target") or facts.get("hostname")
-            tasks.append(_bounded(check, target, facts.get("ip")))
+        tasks = [_bounded(*self._check_spec(facts)) for _, facts, _ in targets]
         checked = await asyncio.gather(*tasks, return_exceptions=True) if tasks else []
+        return self._record_check_results(targets, checked)
 
+    async def async_check_node(self, node_id: str) -> dict[str, Any] | None:
+        """Run the status check for one node right now, outside the timer.
+
+        Backs the panel's "Check now" button. The device behind ``node_id`` is
+        probed with its configured check method — the same ``check_node`` call,
+        allowed-network guard and bookkeeping (``status_live``, ``last_seen``)
+        as the periodic refresh — and every node drawing that device gets the
+        result. The merged map is pushed to the status subscribers without
+        touching the refresh schedule. Returns the result plus the
+        ``check_method`` that actually ran (the saved one, which can differ
+        from an unsaved edit in the panel), or None when the node is not a
+        status-checked node (unknown id, canvas furniture).
+
+        The command is open to any HA user, so it is bounded: the probe takes a
+        slot of the shared ``_status_sem``, and concurrent requests for the
+        same device share the one probe already in flight.
+        """
+        await self._ensure_loaded()
+        target = next(
+            (t for t in self._check_targets() if node_id in t[0]), None
+        )
+        if target is None:
+            return None
+        # Every node of a device lists the same node ids, so the first one keys
+        # the device whichever of its nodes was clicked.
+        key = target[0][0]
+        task = self._manual_checks.get(key)
+        if task is None:
+            task = asyncio.create_task(self._run_manual_check(target))
+            self._manual_checks[key] = task
+            # A done callback, not a `finally` in the task: it runs after the
+            # assignment above even when the probe finishes without suspending.
+            task.add_done_callback(
+                lambda t: self._manual_checks.pop(key, None)
+                if self._manual_checks.get(key) is t
+                else None
+            )
+        # shield: one caller going away (WS closed) must not cancel the probe
+        # the others are waiting on.
+        results, check = await asyncio.shield(task)
+        return {**results[node_id], "check_method": check}
+
+    async def _run_manual_check(
+        self, target: tuple[list[str], dict[str, Any], dict[str, Any] | None]
+    ) -> tuple[dict[str, Any], str]:
+        """Probe one device under the shared cap and publish its result."""
+        allowed_networks = status_checker._parse_allowed_networks(
+            self.get_scan_ranges()
+        )
+        check, check_target, ip = self._check_spec(target[1])
+        try:
+            async with self._status_sem:
+                res: dict[str, Any] | Exception = await status_checker.check_node(
+                    check, check_target, ip, allowed_networks=allowed_networks
+                )
+        except Exception as exc:  # noqa: BLE001 — recorded as unknown, like gather()
+            res = exc
+        results = self._record_check_results([target], [res])
+        # Merge rather than replace: the other nodes keep their last result.
+        # Assigning data + notifying listeners (instead of
+        # async_set_updated_data) leaves the periodic schedule untouched.
+        self.data = {**(self.data or {}), **results}
+        self.async_update_listeners()
+        return results, check
+
+    @staticmethod
+    def _check_spec(facts: dict[str, Any]) -> tuple[str, Any, Any]:
+        """``(check_method, target, ip)`` the status check runs for a device.
+
+        Probe order follows the standalone app: an explicit ``check_target``,
+        else the IP. The hostname is often only a display name (typed in the
+        editor, or one the local DNS doesn't serve), and an unresolvable one
+        made the checker report a reachable device offline without probing it.
+        It is used only when the device has no IP at all.
+        """
+        target = facts.get("check_target") or (
+            None if facts.get("ip") else facts.get("hostname")
+        )
+        if _is_wireless(facts.get("type")):
+            # Zigbee / Z-Wave devices are one-shot mesh imports; no live check.
+            return "none", target, facts.get("ip")
+        return facts.get("check_method") or "ping", target, facts.get("ip")
+
+    def _record_check_results(
+        self,
+        targets: list[tuple[list[str], dict[str, Any], dict[str, Any] | None]],
+        checked: list[Any],
+    ) -> dict[str, dict[str, Any]]:
+        """Fan check results out to their nodes and record them on the rows.
+
+        ``checked[i]`` is the result (or exception) for ``targets[i]``.
+        Returns ``{node_id: status_dict}``.
+        """
         # Advance last_seen on whatever a check just found up, but only once the
         # current value has aged past LAST_SEEN_PERSIST_INTERVAL, and then through
         # a debounced save. Writing on every poll where anything is online burns
@@ -853,7 +948,12 @@ class HomelableCoordinator(DataUpdateCoordinator):
         if len(self._designs) <= 1:
             return "last"
         self._designs = [d for d in self._designs if d["id"] != design_id]
-        self._canvases.pop(design_id, None)
+        canvas = self._canvases.pop(design_id, None) or {}
+        # What was written about the canvas and its zones outlives them.
+        await self.documents.unlink(
+            node_ids=[n["id"] for n in canvas.get("nodes", []) if n.get("id")],
+            design_ids=[design_id],
+        )
         await self._save_designs()
         await self._save_canvases()
         rack_states = await self._get_racks()
@@ -1515,16 +1615,19 @@ class HomelableCoordinator(DataUpdateCoordinator):
         await self._ensure_loaded()
         store = await self._get_pending()
         drawn = self._nodes_by_device()
-        before = len(store["devices"])
-        store["devices"] = [
+        kept = [
             d
             for d in store["devices"]
             if d.get("status") != "pending" or d.get("id") in drawn
         ]
-        removed = before - len(store["devices"])
-        if removed:
+        # Only the rows actually dropped lose their document link: a device
+        # approved meanwhile keeps it (homelable #509).
+        dropped = {d.get("id") for d in store["devices"]} - {d.get("id") for d in kept}
+        store["devices"] = kept
+        if dropped:
+            await self.documents.unlink(device_ids=[i for i in dropped if i])
             await self._save_pending()
-        return removed
+        return len(dropped)
 
     async def remove_pending(self, device_id: str) -> bool:
         """Remove a pending device from the store. Returns True if found.
@@ -1536,6 +1639,7 @@ class HomelableCoordinator(DataUpdateCoordinator):
         before = len(store["devices"])
         store["devices"] = [d for d in store["devices"] if d["id"] != device_id]
         if len(store["devices"]) < before:
+            await self.documents.unlink(device_ids=[device_id])
             await self._save_pending()
             return True
         return False
@@ -2605,6 +2709,16 @@ class HomelableCoordinator(DataUpdateCoordinator):
             self.entry.data.get(CONF_ZIGBEE_BASE_TOPIC, DEFAULT_ZIGBEE_BASE_TOPIC),
         )
 
+    def get_zigbee_base_topics(self) -> list[str]:
+        """Every configured Zigbee2MQTT base topic, one per instance.
+
+        A blank option falls back to the default topic rather than publishing
+        to ``/bridge/request/networkmap``, which no bridge listens on.
+        """
+        return zigbee.parse_base_topics(self.get_zigbee_base_topic()) or [
+            DEFAULT_ZIGBEE_BASE_TOPIC
+        ]
+
     def get_zigbee_source(self) -> str:
         """The configured Zigbee gateway: ``"auto"``, ``"zha"`` or ``"z2m"``."""
         value = self.entry.options.get(
@@ -2653,24 +2767,56 @@ class HomelableCoordinator(DataUpdateCoordinator):
         """What to show in Scan History's `ranges` column for this backend."""
         if backend == "zha":
             return ["zha"]
-        base = self.get_zigbee_base_topic()
-        return [base] if base else []
+        return self.get_zigbee_base_topics()
 
     async def fetch_zigbee_networkmap(
         self, backend: str | None = None
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """Fetch the Zigbee mesh and return parsed (nodes, edges).
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, str]]:
+        """Fetch the Zigbee mesh and return parsed (nodes, edges, failures).
 
         ZHA reads straight from the running integration; Z2M does an MQTT
-        networkmap round-trip. Both return the same node/edge shape.
+        networkmap round-trip per configured base topic, all at once, and
+        merges the meshes. Both return the same node/edge shape.
+
+        ``failures`` maps each Z2M topic that did not answer to its error. One
+        bridge being down must not hide the others, so a partial answer is
+        returned; only when every topic fails is the first error raised, which
+        keeps the single-topic behaviour exactly as it was.
         """
         if self.resolve_zigbee_backend(backend) == "zha":
-            return await zha.fetch_zha_network(self.hass)
-        return await zigbee.fetch_networkmap(
-            self.hass,
-            self.get_zigbee_base_topic(),
-            timeout=self.get_mqtt_response_timeout(),
+            nodes, edges = await zha.fetch_zha_network(self.hass)
+            return nodes, edges, {}
+        topics = self.get_zigbee_base_topics()
+        timeout = self.get_mqtt_response_timeout()
+        results = await asyncio.gather(
+            *(
+                zigbee.fetch_networkmap(self.hass, topic, timeout=timeout)
+                for topic in topics
+            ),
+            return_exceptions=True,
         )
+        nodes: list[dict[str, Any]] = []
+        edges: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        failures: dict[str, str] = {}
+        first_error: BaseException | None = None
+        for topic, result in zip(topics, results, strict=True):
+            if isinstance(result, BaseException):
+                if not isinstance(result, Exception):
+                    raise result  # CancelledError & co. are not a bridge failure
+                _LOGGER.warning("Zigbee2MQTT networkmap on %r failed: %s", topic, result)
+                failures[topic] = str(result)
+                first_error = first_error or result
+                continue
+            topic_nodes, topic_edges = result
+            for node in topic_nodes:
+                if node["id"] not in seen:
+                    seen.add(node["id"])
+                    nodes.append(node)
+            edges.extend(topic_edges)
+        if first_error is not None and len(failures) == len(topics):
+            raise first_error
+        return nodes, edges, failures
 
     async def trigger_zigbee_import(
         self, backend: str | None = None
@@ -2719,7 +2865,7 @@ class HomelableCoordinator(DataUpdateCoordinator):
         """Background Zigbee import body: fetch network map, import, record."""
         ranges = self._zigbee_run_target(backend)
         try:
-            nodes, _edges = await self.fetch_zigbee_networkmap(backend)
+            nodes, _edges, failures = await self.fetch_zigbee_networkmap(backend)
             await self.import_zigbee_devices(nodes, backend=backend)
         except Exception as exc:  # noqa: BLE001 — record any failure, then exit
             _LOGGER.exception("Zigbee import %s failed", run_id)
@@ -2741,6 +2887,14 @@ class HomelableCoordinator(DataUpdateCoordinator):
                 {"event": "scan_error", "run_id": run_id, "error": str(exc)},
             )
             return
+        # Some bridges answered, some did not: a done run carrying an advisory,
+        # like a partial Proxmox import — never passed off as complete.
+        advisory = (
+            "No answer from Zigbee2MQTT on "
+            + "; ".join(f"{topic} ({err})" for topic, err in failures.items())
+            if failures
+            else None
+        )
         await self._record_run(
             {
                 "id": run_id,
@@ -2750,7 +2904,7 @@ class HomelableCoordinator(DataUpdateCoordinator):
                 "devices_found": len(nodes),
                 "started_at": started_at,
                 "finished_at": _utc_now_iso(),
-                "error": None,
+                "error": advisory,
             }
         )
         async_dispatcher_send(

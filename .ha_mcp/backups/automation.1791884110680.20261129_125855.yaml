@@ -1,0 +1,86 @@
+# ha_mcp_backup
+schema_version: 1
+domain: automation
+entity_id: '1791884110680'
+captured: '2026-11-29T12:58:55.471717+00:00'
+tool: ha_config_set_automation
+config:
+  id: '1791884110680'
+  alias: "V\xE6rksted V2 \u2013 Sikkerhed og frostbeskyttelse"
+  description: "Overv\xE5ger temperatur og sensor. H\xE5ndterer sikkerhedsstop og\
+    \ frostbeskyttelse.\n"
+  triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: /1
+  - trigger: state
+    entity_id:
+    - sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature
+  actions:
+  - variables:
+      temp: "{{ states(\n  'sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature'\n\
+        ) | float(none) }}\n"
+      sikkerhedsstop: '{{ is_state(''input_boolean.vaerksted_sikkerhedsstop'', ''on'')
+        }}
+
+        '
+      frost: '{{ is_state(''input_boolean.vaerksted_frostbeskyttelse'', ''on'') }}
+
+        '
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ temp is none or temp >= 22 }}
+
+          '
+      sequence:
+      - if:
+        - condition: state
+          entity_id: input_boolean.vaerksted_sikkerhedsstop
+          state: 'off'
+        then:
+        - action: input_boolean.turn_on
+          target:
+            entity_id: input_boolean.vaerksted_sikkerhedsstop
+        - action: notify.send_message
+          target:
+            entity_id: notify.kims_mobiltelefon
+          data:
+            message: "V\xE6rksted: Sikkerhedsstop aktiveret. Temperatur: {{ temp if\
+              \ temp is not none else 'Sensorfejl' }} \xB0C.\n"
+      - action: climate.turn_off
+        target:
+          entity_id:
+          - climate.vaerksted_termostat
+          - climate.el_radiator_i_varksted
+    - conditions:
+      - condition: template
+        value_template: "{{ temp is not none\n   and temp < 21\n   and sikkerhedsstop\
+          \ }}\n"
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.vaerksted_sikkerhedsstop
+    - conditions:
+      - condition: template
+        value_template: "{{ temp is not none\n   and temp <= 12\n   and not frost\
+          \ }}\n"
+      sequence:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.vaerksted_frostbeskyttelse
+      - action: notify.send_message
+        target:
+          entity_id: notify.kims_mobiltelefon
+        data:
+          message: "V\xE6rksted: Frostbeskyttelse aktiveret. Temperaturen er {{ temp\
+            \ }} \xB0C.\n"
+    - conditions:
+      - condition: template
+        value_template: "{{ temp is not none\n   and temp >= 16\n   and frost }}\n"
+      sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.vaerksted_frostbeskyttelse
+  mode: restart

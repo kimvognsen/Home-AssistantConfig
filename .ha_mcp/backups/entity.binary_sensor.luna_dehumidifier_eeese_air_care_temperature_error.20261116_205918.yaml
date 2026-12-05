@@ -1,0 +1,22 @@
+# ha_mcp_backup
+schema_version: 1
+domain: entity
+entity_id: binary_sensor.luna_dehumidifier_eeese_air_care_temperature_error
+captured: '2026-11-16T20:59:18.261761+00:00'
+tool: ha_set_entity
+config:
+  id: 1e78cbc68aed30e15ad6ab3004c5dabf
+  entity_id: binary_sensor.luna_dehumidifier_eeese_air_care_temperature_error
+  name: null
+  icon: null
+  area_id: null
+  device_class: null
+  aliases:
+  - null
+  labels: []
+  categories: {}
+  hidden_by: null
+  disabled_by: null
+  options:
+    conversation:
+      should_expose: false

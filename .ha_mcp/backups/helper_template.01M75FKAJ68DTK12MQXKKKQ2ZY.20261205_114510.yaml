@@ -1,0 +1,31 @@
+# ha_mcp_backup
+schema_version: 1
+domain: helper_template
+entity_id: 01M75FKAJ68DTK12MQXKKKQ2ZY
+captured: '2026-12-05T11:45:10.926356+00:00'
+tool: ha_config_set_helper
+config:
+  entry_id: 01M75FKAJ68DTK12MQXKKKQ2ZY
+  options:
+    name: "V\xE6rksted Dugpunkt"
+    state: '{% set t = states(''sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature'')
+      | float(0) %}
+
+      {% set rh = states(''sensor.sonoff_snzb_02d_weather_sensor_vaerksted_humidity'')
+      | float(0) %}
+
+      {% set a = 17.625 %}
+
+      {% set b = 243.04 %}
+
+      {% set alpha = log(rh / 100) + (a * t) / (b + t) %}
+
+      {{ ((b * alpha) / (a - alpha)) | round(1) }}'
+    state_class: measurement
+    template_type: sensor
+    unit_of_measurement: '%'
+  entities:
+  - entity_id: sensor.vaerksted_dugpunkt
+    unique_id: 01M75FKAJ68DTK12MQXKKKQ2ZY
+    name: null
+    original_name: "V\xE6rksted Dugpunkt"

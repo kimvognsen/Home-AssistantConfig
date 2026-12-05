@@ -1,0 +1,47 @@
+# ha_mcp_backup
+schema_version: 1
+domain: automation
+entity_id: '1791884174662'
+captured: '2026-11-29T13:49:13.035460+00:00'
+tool: ha_config_set_automation
+config:
+  id: '1791884174662'
+  alias: "V\xE6rksted V2 \u2013 Radiator watchdog"
+  description: "Kontrollerer at Tuya-radiatoren er slukket, n\xE5r sikkerhedsstop\
+    \ er aktivt.\n"
+  triggers:
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: /5
+  conditions:
+  - condition: state
+    entity_id: input_boolean.vaerksted_sikkerhedsstop
+    state: 'on'
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
+      state: 'off'
+  actions:
+  - action: climate.turn_off
+    target:
+      entity_id:
+      - climate.vaerksted_termostat
+      - climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
+    continue_on_error: true
+  - delay: 00:00:10
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: climate.vaerksted_el_radiator_i_vaerksted_tuya_lokal
+        state: 'off'
+    then:
+    - action: notify.send_message
+      target:
+        entity_id: notify.kims_mobiltelefon
+      data:
+        message: "ADVARSEL: V\xE6rkstedets radiator kan ikke bekr\xE6ftes slukket\
+          \ under sikkerhedsstop. Kontroller radiatoren fysisk."
+  mode: single

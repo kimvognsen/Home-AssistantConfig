@@ -1,0 +1,11 @@
+# ha_mcp_backup
+schema_version: 1
+domain: helper_input_boolean
+entity_id: input_boolean.power_consumption_mode
+captured: '2026-11-23T12:55:51.131272+00:00'
+tool: ha_remove_helpers_integrations
+config:
+  id: spar_strom_mode
+  name: "Spar str\xF8m Mode"
+  icon: mdi:power-plug-off
+  registry_icon: null

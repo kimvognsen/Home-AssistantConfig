@@ -20,29 +20,32 @@ Thanks to all
 
 from .global_variables  import GlobalVariables as Gb
 from .const             import (HOME, NOT_HOME, HOME_FNAME,
-                                NOT_SET, HIGH_INTEGER, RARROW, LT, NBSP3, CLOCK_FACE, LINK,
-                                CRLF, DOT, LDOT2, CRLF_DOT, CRLF_LDOT, CRLF_LBDOT, CRLF_LHDOT, CRLF_HDOT2, CRLF_LX,
-                                CRLF_LRED_ALERT, CRLF_LDIAMOND, CRLF_LASTERISK, NBSP,
-                                EVLOG_IC3_STAGE_HDR, RED_ALERT, GB_ALERT, GB_ITEM,
+                                NOT_SET, HIGH_INTEGER,
+                                EVLOG_IC3_STAGE_HDR, GB_ALERT, GB_ITEM,
                                 EVLOG_GREEN, EVLOG_VIOLET, EVLOG_ORANGE, EVLOG_PINK, EVLOG_RED, EVLOG_BLUE,
                                 ALERT_CRITICAL, ALERT_APPLE_ACCT, ALERT_DEVICE, ALERT_STARTUP, ALERT_OTHER,
                                 EVLOG_ATTENTION,
                                 ICLOUD, TRACKING_NORMAL, FNAME,
-                                CONF_USERNAME, CONF_PASSWORD,
                                 IPHONE, IPAD, WATCH, AIRPODS, IPOD, ALERT, UNKNOWN,
                                 CMD_RESET_PYICLOUD_SESSION, NEAR_DEVICE_DISTANCE,
                                 DISTANCE_TO_OTHER_DEVICES, DISTANCE_TO_OTHER_DEVICES_DATETIME,
-                                OLD_LOCATION_CNT, AUTH_ERROR_CNT, DEVICE_TYPES_CELL_SVC,
-                                MOBAPP_UPDATE, ICLOUD_UPDATE, ARRIVAL_TIME, TOWARDS, AWAY_FROM, AWAY, INZONE_STATZONE,
+                                OLD_LOCATION_CNT, AUTH_ERROR_CNT,
+                                DEVICE_TYPES_CELL_SVC,
+                                MOBAPP_UPDATE, ICLOUD_UPDATE, TOWARDS, AWAY_FROM, AWAY, INZONE_STATZONE,
                                 EVLOG_UPDATE_START, EVLOG_UPDATE_END, EVLOG_ERROR, EVLOG_ALERT, EVLOG_NOTICE,
                                 ICLOUD, MOBAPP, TRUST_TOKEN_EXPIRE_WARNING_DAYS,
-                                ENTER_ZONE, EXIT_ZONE, INTERVAL, NEXT_UPDATE, NOTIFY,
-                                CONF_LOG_LEVEL, STATZONE_RADIUS_1M,
-                                ALERTS_SENSOR_ATTRS
-                                )
+                                ENTER_ZONE, EXIT_ZONE, NOTIFY,
+                                STATZONE_RADIUS_1M, )
+from .const_config      import (CONF_USERNAME, CONF_PASSWORD, ARRIVAL_TIME, INTERVAL, NEXT_UPDATE,
+                                CONF_LOG_LEVEL, )
+from .const_char        import (RARROW, LT, NBSP3, CLOCK_FACE, RED_STOP, BATTERY_ICON, BATTERY_ICON_LOW,
+                                LINK, CRLF, DOT, LDOT2, CRLF_DOT,
+                                CRLF_LDOT, CRLF_LBDOT, CRLF_LHDOT, CRLF_HDOT2, CRLF_LX,
+                                CRLF_LRED_ALERT, CRLF_LDIAMOND, CRLF_LASTERISK, NBSP, RED_ALERT, )
 from .const_sensor      import (SENSOR_LIST_DISTANCE, )
 from .apple_acct        import apple_acct_support as aas
 from .apple_acct        import icloud_data_handler
+from .apple_acct        import user_auth_code_handler as uach
 # from .apple_acct.internet_error import InternetConnection_ErrorHandler
 # from .apple_acct.apple_acct_upw import ValidateAppleAcctUPW
 from .mobile_app        import mobapp_data_handler
@@ -50,19 +53,22 @@ from .mobile_app        import mobapp_interface
 from .startup           import restore_state
 from .startup           import start_ic3
 from .startup           import start_ic3_control
-from .support           import service_handler
 from .support           import analytics
+from .support           import service_handler
+from .support           import test_controls as TEST
+from .support           import marketplace as mp
 from .tracking          import stationary_zone as statzone
 from .tracking          import zone_handler
 from .tracking          import determine_interval as det_interval
 from .utils.utils       import (instr, is_empty, isnot_empty, is_zone, is_statzone, isnot_statzone, yes_no,
-                                list_to_str, is_between, username_id, zone_dname, is_running_in_event_loop, )
+                                list_to_str, is_between, apple_user, zone_dname, is_running_in_event_loop,
+                                list_add, list_sort, )
 from .utils.file_io     import (file_exists, directory_exists, make_directory, extract_filename, )
-from .utils.messaging   import (broadcast_info_msg,
-                                post_event, post_alert, post_error_msg, post_monitor_msg, post_internal_error,
+from .utils.messaging   import (post_event, post_alert, post_error_msg, post_internal_error,
                                 post_greenbar_msg, clear_greenbar_msg, update_alert_sensor,
+                                open_repair_issue_alert_keys, alert_key_source, all_alerts_by_alert_key,
                                 log_info_msg, log_exception, log_start_finish_update_banner,
-                                log_debug_msg, log_data, archive_ic3log_file,
+                                log_debug_msg, archive_ic3log_file,
                                 _evlog, _log, )
 from .utils.time_util   import (time_now, time_now_secs, secs_to, secs_since, mins_since,
                                 secs_to_time, secs_to_hhmm, secs_to_datetime,
@@ -93,6 +99,7 @@ class iCloud3:
         Gb.hass_configurator_request_id    = {}
 
         Gb.polling_5_sec_loop_running      = False
+        self.unsub_5sec_loop               = None   # track_utc_time_change cancel function
         self.pyicloud_refresh_time         = {}     # Last time Pyicloud was refreshed for the trk method
         self.pyicloud_refresh_time[ICLOUD] = 0
         self.attributes_initialized_flag   = False
@@ -121,6 +128,21 @@ class iCloud3:
         return (self.loop_ctrl_device_update_in_process_secs > 0)
 
 #--------------------------------------------------------------------
+    def stop_5sec_loop(self):
+        '''
+        Cancel the 5-sec polling loop when the config entry is disabled or deleted.
+
+        This is not done on a reload. The iCloud3 object and its loop survive a reload
+        and the loop is not set up again if stages 4-6 fail, so cancelling it there
+        would stop tracking until HA is restarted.
+        '''
+        if self.unsub_5sec_loop is not None:
+            self.unsub_5sec_loop()
+            self.unsub_5sec_loop = None
+
+        Gb.polling_5_sec_loop_running = False
+
+#--------------------------------------------------------------------
     def initialize_5_sec_loop_control_flags(self):
         self.loop_ctrl_master_update_in_process_flag = False
         self.loop_ctrl_device_update_in_process_secs = 0
@@ -146,9 +168,10 @@ class iCloud3:
 #   START/RESTART ICLOUD3
 #
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-    def start_icloud3(self):
-        self.start_icloud3_stage_1_2_3_prep_to_config_device()
-        self.start_icloud3_stage_4_5_6_load_aa_device_to_locate()
+    # UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+    # def start_icloud3(self):
+    #     self.start_icloud3_stage_1_2_3_prep_to_config_device()
+    #     self.start_icloud3_stage_4_5_6_load_aa_device_to_locate()
 
 #--------------------------------------------------------------------
     def start_icloud3_stage_1_2_3_prep_to_config_device(self):
@@ -175,6 +198,7 @@ class iCloud3:
         Gb.was_icloud3_restart_requested = False
 
         if Gb.was_icloud3_reloaded:
+            Gb.EvLog.start_logging_startup_events()
             post_event( f"{Gb.icloud3_attention_msg} > Restarting")
 
         # On a cold start, stages 4-6 are not run until HA has finished starting, so
@@ -221,17 +245,12 @@ class iCloud3:
             Gb.trace_prefix = '------'
             Gb.EvLog.display_user_message('', clear_greenbar_msg=True)
 
-            Gb.EvLog.startup_event_save_recd_flag = False
             Gb.startup_stage_status_controls = []
-            Gb.broadcast_info_msg = None
-
-            Gb.AlertsSensor.async_update_sensor()
-            self._display_device_alert_evlog_greenbar_msg()
 
             if Gb.polling_5_sec_loop_running is False:
-                broadcast_info_msg("Set Up 5-sec Master Interval Cycle")
                 Gb.polling_5_sec_loop_running = True
-                track_utc_time_change(Gb.hass, self.master_5sec_interval_handler,
+                self.unsub_5sec_loop = track_utc_time_change(
+                        Gb.hass, self.master_5sec_interval_handler,
                         second=[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55])
 
             return True
@@ -246,6 +265,17 @@ class iCloud3:
             # stopped iCloud3 until HA was restarted.
             Gb.is_icloud3_initial_startup   = False
             Gb.is_icloud3_startup_inprocess = False
+
+            # Stop saving every event into the startup log, or it grows until HA is restarted
+            Gb.EvLog.stop_logging_startup_events()
+
+            # The Alert Sensor is not updated during startup in case there ae multiple messages
+            # Do it now
+            Gb.AlertsSensor.async_update_sensor()
+            self._display_device_alert_evlog_greenbar_msg()
+
+            log_info_msg(f"\n\n{' 🟡'*12} STARTUP COMPLETE {' 🟡'*12}\n")
+
 
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 #
@@ -293,6 +323,10 @@ class iCloud3:
 
         if isnot_empty(Gb.config_parms_update_control):
             start_ic3.handle_config_parms_update()
+
+        # Update the Request/Enter Auth Code entities status, create them for an Apple
+        # Acct that was logged into after startup
+        uach.update_auth_entities_state()
 
         # Exit 5-sec loop if no devices, updating a device now, or restarting iCloud3
         info_msg = ''
@@ -501,7 +535,9 @@ class iCloud3:
                     mobapp_interface.request_location(Device, is_alive_check=False, force_request=True)
 
         # The Device is in a StatZone but the mobapp is not home. Send a location request to try to
-        # sync them. Do this every 10-mins if the time since the last request is older than 10-min ago
+        # sync them. Send one when this starts, then every 10-hours (36000 secs) while it continues.
+        # The mobapp may not know about a new StatZone, so a shorter interval would push a request
+        # to the phone every 10-mins for the whole time the Device is in the StatZone.
         elif (Device.isin_statzone
                 and Device.mobapp_data_state == NOT_HOME
                 and (secs_since(Device.mobapp_request_loc_sent_secs) > 36000
@@ -596,7 +632,7 @@ class iCloud3:
         if icloud_data_handler.update_device_with_latest_raw_data(Device) is False:
             Device.is_icloud_acct_error = True
 
-        if Device.is_icloud_devdata_useable:
+        if Device.is_aadevdata_useable:
 
             event_msg = f"Trigger > {Device.icloud_update_reason}"
             post_event(devicename, event_msg)
@@ -623,7 +659,6 @@ class iCloud3:
         Gb.icloud_acct_error_cnt = 0
 
         self._validate_new_icloud_data(Device)
-        self._post_before_update_monitor_msg(Device)
         # self.process_updated_location_data(Device, ICLOUD)
         self.location_updated_by_Device[Device] = ICLOUD
 
@@ -647,19 +682,32 @@ class iCloud3:
 
         Device.FromZone_NextToUpdate = Device.FromZone_Home
         Device.FromZone_TrackFrom    = Device.FromZone_Home
-        Device.last_track_from_zone  = HOME
 
+        mobapp_trigger_flag = False
         if Device.is_mobapp_monitored and Gb.conf_data_source_MOBAPP:
             mobapp_data_handler.check_mobapp_state_trigger_change(Device)
+            mobapp_trigger_flag = (Device.was_mobapp_data_updated
+                                    and Device.mobapp_data_latitude != 0.0)
 
-        if Device.is_tracking_resumed:
+        # A MobApp trigger (launch, manual, zone enter/exit) updates the device now. Its location
+        # is moved into the loc_data fields by _update_device_location_raw_data, so the distance
+        # moved and next update time checks below are not used. A device only located by the
+        # MobApp (no Apple Account) is never updated otherwise.
+        if mobapp_trigger_flag:
+            if instr(Device.mobapp_data_change_reason, ' ') is False:
+                Device.mobapp_data_change_reason = Device.mobapp_data_change_reason.title()
+            post_event(Device, f"MobApp Trigger > {Device.mobapp_data_change_reason}")
+        elif Device.is_tracking_resumed:
             Device.tracking_status = TRACKING_NORMAL
+        elif Device.loc_data_latitude == 0.0:
+            # No location yet (initial locate, device Pending/offline). Every Apple Acct has
+            # a tracked device (config_file._verify_apple_accts_have_tracked_device), its
+            # refreshes update this device
+            return
         elif Device.is_next_update_time_reached is False:
             Device.calculate_distance_moved()
             if Device.loc_data_dist_moved_km < .05:
                 return
-        elif Device.loc_data_latitude == 0.0:
-            return
 
         Device.can_update_sensors  = True
         Device.was_icloud_initial_locate_done = True
@@ -668,7 +716,7 @@ class iCloud3:
         event_msg =(f"Trigger > Moved {km_to_um(Device.loc_data_dist_moved_km)}")
 
         # self.process_updated_location_data(Device, '')
-        self.location_updated_by_Device[Device] = ''
+        self.location_updated_by_Device[Device] = MOBAPP if mobapp_trigger_flag else ''
         Device.update_sensor_values_from_data_fields()
 
 #----------------------------------------------------------------------------
@@ -688,10 +736,9 @@ class iCloud3:
 
             Gb.trace_prefix = 'GETLOC'
             log_start_finish_update_banner('start', Device.devicename, 'icloud prefetch', '')
-            post_monitor_msg(Device.devicename, "iCloud Location Requested (prefetch)")
 
-            Device.is_icloud_devdata_useable = \
-                icloud_data_handler.update_AADevData_data(Device,
+            Device.is_aadevdata_useable = \
+                icloud_data_handler.update_AADev_data(Device,
                         results_msg_flag=Device.is_location_old_or_gps_poor)
 
             log_start_finish_update_banner('finish', Device.devicename, 'icloud prefetch', '')
@@ -734,11 +781,17 @@ class iCloud3:
             if Gb.device_mobapp_verify_retry_needed:
                 mobapp_data_handler.unverified_devices_mobapp_handler()
 
-            if is_empty(Gb.mobapp_notify_devicenames):
-                mobapp_interface._get_mobile_app_notify_devices()
+            # The MobApp notify service may not have been set up when iCloud3 started.
+            # Match the notify names to the Devices when it is.
+            if (Gb.conf_data_source_MOBAPP
+                    and is_empty(Gb.mobile_app_notify_devicenames)):
+                mobapp_interface.setup_notify_service_name_for_mobapp_devices()
 
-            if isnot_empty(Gb.AppleAcct_error_by_username):
+            if isnot_empty(Gb.AppleAcct_error_by_apple_id):
                 aas.retry_apple_acct_login_after_error()
+
+            # Refresh idle Apple Accts so the token stays valid, retry a failed signin
+            aas.keep_apple_accts_alive()
 
         # Every 15-minutes:
         #   - Refresh a device's distance to the other devices
@@ -909,7 +962,7 @@ class iCloud3:
             # elif Device.is_offline or Device.no_location_data:
             #     pass
 
-            elif Device.is_icloud_devdata_useable is False or Device.is_icloud_acct_error:
+            elif Device.is_aadevdata_useable is False or Device.is_icloud_acct_error:
                 Device.can_update_sensors = False
 
             # Ignore old location when in a zone and discard=False
@@ -1110,7 +1163,7 @@ class iCloud3:
                                     else Device.icloud_update_reason
 
         if Device.is_tracked and Device.is_location_data_rejected():
-            if Device.is_dev_data_source_iCloud:
+            if Device.is_dev_data_source_ICLOUD:
                 det_interval.determine_interval_after_error(Device, counter=OLD_LOCATION_CNT)
 
         elif Device.is_monitored and Device.is_offline:
@@ -1122,16 +1175,12 @@ class iCloud3:
         else:
             post_event(devicename, EVLOG_UPDATE_START)
 
-            self._post_before_update_monitor_msg(Device)
-
             self._determine_interval_and_next_update(Device)
 
             update_requested_by = 'Tracking' if Device.is_tracked else 'Monitor'
             from_zone = Device.FromZone_TrackFrom.from_zone
 
             self.post_tracking_results_header_bar(Device)
-
-        self._post_after_update_monitor_msg(Device)
 
         if Device.dev_data_source == ICLOUD and Device.AppleAcct:
             acct_name = Device.AppleAcct.account_owner_link
@@ -1349,6 +1398,12 @@ class iCloud3:
         Tracked device screen displayed - Show  all alert messages
         Monitored device screen displayed - Show only that devices alerts
         '''
+        # # TESTCODE GREENBAR
+        # _log(f"GREENBAR REBUILD > SelectedFname-{Gb.EvLog.evlog_attrs['selected_fname']}, "
+        #         f"InternetError-{Gb.internet_error}/{Gb.InternetError.internet_error_secs}, "
+        #         f"OpenRepairIssues-{open_repair_issue_alert_keys()}, "
+        #         f"AlertsSensorAttrs-{Gb.alerts_by_alert_key}")
+
         if (Gb.EvLog.evlog_attrs['selected_fname'] == 'Startup Events'
                 or Gb.EvLog.greenbar_alert_msg.startswith('Start up log')
                 or Gb.WazeHist.wazehist_recalculate_time_dist_running_flag):
@@ -1362,14 +1417,25 @@ class iCloud3:
             return
 
         if Gb.version_hacs:
-            general_alert_msg += (  f"{GB_ALERT}iCloud3 {Gb.version_hacs} is on HACS, "
+            store_fname = 'Marketplace' if mp.IS_HA_MARKETPLACE_VERSION else 'HACS'
+            general_alert_msg += (  f"{GB_ALERT}iCloud3 {Gb.version_hacs} is on {store_fname}, "
                                     f"you are running v{Gb.version}")
-        if Gb.disable_upw_filter:
-            general_alert_msg += f"{RED_ALERT}PASSWORD LOG FILTER DISABLED (Gb.disable_upw_filter)"
+        general_alert_msg += TEST.test_controls_enabled_msg()
 
-        if Gb.alerts_sensor_attrs:
-            for source, msg in Gb.alerts_sensor_attrs.items():
-                general_alert_msg += f"{GB_ALERT}{source} > {msg}"
+        # Alerts with an open HA Repairs issue are listed at the end
+        repair_issue_alert_keys = open_repair_issue_alert_keys()
+        repair_issue_sources    = []
+        if alerts_by_alert_key := all_alerts_by_alert_key():
+            for alert_key, msg in alerts_by_alert_key.items():
+                source = alert_key_source(alert_key)
+                if instr(source, '@'):
+                    source = apple_user(source)
+                general_alert_msg += f"{GB_ALERT}{msg}"
+                if alert_key in repair_issue_alert_keys:
+                    list_add(repair_issue_sources, source)
+            if repair_issue_sources:
+                general_alert_msg += (  f"{GB_ALERT}REPAIR ISSUES EXIST FOR - "
+                                    f"{list_to_str(repair_issue_sources)}")
 
         verified_msg = poor_location_msg = offline_msg =''
         paused_msg = mobapp_unavailable_msg = ''
@@ -1393,8 +1459,16 @@ class iCloud3:
                 elif mins_since(Device.loc_data_secs) > 300:
                     age_hrs = int(mins_since(Device.loc_data_secs)/60)
                     poor_location_msg += f"{Device.fname} (> {age_hrs} hrs ago), "
-            if is_between(Device.dev_data_battery_level, 1, 19):
-                device_alert_msg = f"{Device.fname} > Low Battery ({Device.dev_data_battery_level}%)"
+                elif is_between(Device.dev_data_battery_level, 1, 19):
+                    device_alert_msg = f"{Device.fname} > Low Battery ({Device.dev_data_battery_level}%)"
+
+            # Set Device prefix icons for paused and low battery
+            if Device.is_tracking_paused:
+                Device.set_button_prefix_icon(RED_STOP)
+            elif is_between(Device.dev_data_battery_level, 1, 20):
+                Device.set_button_prefix_icon(BATTERY_ICON)
+            elif Device.evlog_button_prefix_icon in [RED_STOP, BATTERY_ICON]:
+                Device.set_button_prefix_icon('')
 
             if device_alert_msg:
                 general_alert_msg += f"{GB_ITEM}{device_alert_msg}"
@@ -1414,8 +1488,8 @@ class iCloud3:
         if mobapp_unavailable_msg:
             general_alert_msg += f"{GB_ITEM}MobApp Device Unavailable-{mobapp_unavailable_msg[:-2]}"
 
-        if (Gb.test_internet_error
-                or Gb.test_internet_error_after_startup):
+        if (TEST.INTERNET_ERROR
+                or TEST.INTERNET_ERROR_AFTER_STARTUP):
             general_alert_msg += f"{CRLF_LRED_ALERT}InternetConnection Error Test > True"
 
         # if Gb.EvLog.alert_attr_filter(startup_alert_attr) != startup_alert_attr:
@@ -1433,73 +1507,54 @@ class iCloud3:
             clear_greenbar_msg()
 
 #----------------------------------------------------------------------------
-    def _check_apple_acct_authentication_needed(self):
+    # UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+    # def _check_apple_acct_authentication_needed(self):
 
-        msg = ""
-        for username, AppleAcct in Gb.AppleAcct_by_username.items():
-            if AppleAcct.is_reauth_needed:
-                msg += (f"Apple Acct > {AppleAcct.account_owner}, "
-                        f"Auth Code Needed")
-
-#--------------------------------------------------------------------
-    def _format_fname_devtype(self, Device):
-        try:
-            return f"{Device.fname_devtype}"
-        except:
-            return ''
+    #     msg = ""
+    #     for apple_id, AppleAcct in Gb.AppleAcct_by_apple_id.items():
+    #         if AppleAcct.is_reauth_needed:
+    #             msg += (f"Apple Acct > {AppleAcct.account_owner}, "
+    #                     f"Auth Code Needed")
 
 #--------------------------------------------------------------------
-    def _wait_if_update_in_process(self, Device=None):
-        # An update is in process, must wait until done
-
-        wait_cnt = 0
-        while self.loop_ctrl_master_update_in_process_flag:
-            wait_cnt += 1
-            if Device:
-                Device.write_ha_sensor_state(INTERVAL, (f"WAIT-{wait_cnt}"))
-
-            time.sleep(2)
+    # UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+    # def _format_fname_devtype(self, Device):
+    #     try:
+    #         return f"{Device.fname_devtype}"
+    #     except:
+    #         return ''
 
 #--------------------------------------------------------------------
-    def _post_before_update_monitor_msg(self, Device):
-        """ Post a monitor msg for all other devices with this device's update reason """
-        return
+    # UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+    # def _wait_if_update_in_process(self, Device=None):
+    #     # An update is in process, must wait until done
 
-#--------------------------------------------------------------------
-    def _post_after_update_monitor_msg(self, Device):
-        """ Post a monitor event after the update with the result """
-        device_monitor_msg = (f"Device Monitor > {Device.dev_data_source}, "
-                            f"{Device.icloud_update_reason}, "
-                            f"AttrsZone-{Device.sensor_zone}, "
-                            f"LocDataZone-{Device.loc_data_zone}, "
-                            f"Located-%tage, "
-                            f"MobAppGPS-{Device.mobapp_data_fgps}, "
-                            f"MobAppState-{Device.mobapp_data_state}), "
-                            f"GPS-{Device.loc_data_fgps}")
+    #     wait_cnt = 0
+    #     while self.loop_ctrl_master_update_in_process_flag:
+    #         wait_cnt += 1
+    #         if Device:
+    #             Device.write_ha_sensor_state(INTERVAL, (f"WAIT-{wait_cnt}"))
 
-        if Device.last_device_monitor_msg != device_monitor_msg:
-            Device.last_device_monitor_msg = device_monitor_msg
-            device_monitor_msg = device_monitor_msg.\
-                        replace('%tage', Device.loc_data_time_age)
-            post_monitor_msg(Device.devicename, device_monitor_msg)
-
+    #         time.sleep(2)
 
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 #
 #   Perform tasks on a regular time schedule
 #
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-    async def async_timer_hour(self, timer):
-        post_event(f"Timer {timer}")
+    # UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+    # async def async_timer_hour(self, timer):
+    #     post_event(f"Timer {timer}")
 
 #--------------------------------------------------------------------
     def _timer_tasks_every_hour(self):
-        # See if there is a new iCloud3 version on HACS
-        # Gb.hass.loop.create_task(hacs_ic3.check_hacs_icloud3_update_available(Gb.this_update_timr))
+        # See if there is a new iCloud3 version on the HACS/Marketplace update entity
+        mp.check_icloud3_update_available()
 
-        # Clean out lingering StatZone
-        Gb.StatZones_to_delete = [StatZone  for StatZone in Gb.StatZones
-                                            if StatZone.radius_m == STATZONE_RADIUS_1M]
+        # Clean out lingering StatZone, keep any already waiting to be deleted
+        for StatZone in Gb.StatZones:
+            if StatZone.radius_m == STATZONE_RADIUS_1M:
+                list_add(Gb.StatZones_to_delete, StatZone)
 
 #--------------------------------------------------------------------
     def _check_mobappp_location_request(self):
@@ -1563,7 +1618,7 @@ class iCloud3:
         Update the old_loc_cnt if just_check=False
         """
 
-        if Device.is_location_gps_good or Device.is_icloud_devdata_useable:
+        if Device.is_location_gps_good or Device.is_aadevdata_useable:
             Device.old_loc_cnt = 0
             Device.old_loc_msg = ''
             return

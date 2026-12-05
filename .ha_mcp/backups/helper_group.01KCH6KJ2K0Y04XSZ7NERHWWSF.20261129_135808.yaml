@@ -1,0 +1,21 @@
+# ha_mcp_backup
+schema_version: 1
+domain: helper_group
+entity_id: 01KCH6KJ2K0Y04XSZ7NERHWWSF
+captured: '2026-11-29T13:58:08.904011+00:00'
+tool: ha_config_set_helper
+config:
+  entry_id: 01KCH6KJ2K0Y04XSZ7NERHWWSF
+  options:
+    all: false
+    entities:
+    - switch.dobbelt_udtag_energimaler_socket_1
+    - switch.dobbelt_udtag_energimaler_socket_2
+    group_type: switch
+    hide_members: false
+    name: "SYMFONISK K\xF8kken"
+  entities:
+  - entity_id: switch.symfonisk_kokken
+    unique_id: 01KCH6KJ2K0Y04XSZ7NERHWWSF
+    name: null
+    original_name: "SYMFONISK K\xF8kken"

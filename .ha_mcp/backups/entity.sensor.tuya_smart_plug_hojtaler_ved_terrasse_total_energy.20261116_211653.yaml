@@ -1,0 +1,24 @@
+# ha_mcp_backup
+schema_version: 1
+domain: entity
+entity_id: sensor.tuya_smart_plug_hojtaler_ved_terrasse_total_energy
+captured: '2026-11-16T21:16:53.492274+00:00'
+tool: ha_set_entity
+config:
+  id: 04b10b3c6548105223194432accca21c
+  entity_id: sensor.tuya_smart_plug_hojtaler_ved_terrasse_total_energy
+  name: null
+  icon: null
+  area_id: null
+  device_class: null
+  aliases:
+  - null
+  labels: []
+  categories: {}
+  hidden_by: null
+  disabled_by: null
+  options:
+    sensor:
+      suggested_display_precision: 2
+    conversation:
+      should_expose: false

@@ -1,18 +1,19 @@
 from ..global_variables import GlobalVariables as Gb
-from ..const            import (EVLOG_NOTICE, EVLOG_ALERT, CRLF_DOT, CRLF, RARROW2, DATETIME_ZERO,
-                                CONF_TRACK_FROM_ZONES, HIGH_INTEGER
-                                )
+from ..const            import (EVLOG_NOTICE, EVLOG_ALERT, DATETIME_ZERO,
+                                HIGH_INTEGER )
+from ..const_config     import (CONF_TRACK_FROM_ZONES, )
+from ..const_char       import (CRLF_DOT, CRLF, RARROW2, )
 
 from ..utils.utils      import (list_to_str, zone_dname,)
-from ..utils.messaging  import (broadcast_info_msg, format_filename,
-                                post_event, post_alert, post_internal_error, post_monitor_msg,
+from ..utils.messaging  import (format_filename,
+                                post_event, post_alert, post_internal_error,
                                 post_greenbar_msg,
                                 refresh_event_log, log_info_msg, log_error_msg, log_exception,
                                 _evlog, _log, )
 from ..utils.time_util  import (datetime_now, format_timer, )
 from ..utils.dist_util  import (mi_to_km, gps_distance_km, format_dist_km,)
 
-from ..tracking.waze_route_calc_ic3 import WazeRouteCalculator, WRCError
+from ..tracking.waze_route_calc_ic3 import WazeRouteCalculator
 
 #--------------------------------------------------------------------
 import traceback
@@ -210,10 +211,9 @@ class WazeRouteHistory(object):
 
         try:
             self.lock       = threading.Lock()
-            self.lock.acquire(True)
-            self.connection = sqlite3.connect(self.wazehist_database, check_same_thread=False)
-            self.cursor     = self.connection.cursor()
-            self.lock.release()
+            with self.lock:
+                self.connection = sqlite3.connect(self.wazehist_database, check_same_thread=False)
+                self.cursor     = self.connection.cursor()
 
             self._sql(CREATE_ZONES_TABLE)
             self._sql(CREATE_LOCATIONS_TABLE)
@@ -233,10 +233,9 @@ class WazeRouteHistory(object):
         if self.connection is None: return
 
         try:
-            self.lock.acquire(True)
-            self.connection.commit()
-            self.connection.close()
-            self.lock.release()
+            with self.lock:
+                self.connection.commit()
+                self.connection.close()
 
         except:
             pass
@@ -248,20 +247,18 @@ class WazeRouteHistory(object):
     def _sql(self, sql, data=None, fetchone=False, fetchall=False):
         records = None
         try:
-            self.lock.acquire(True)
+            # 'with' releases the lock if the sql fails, otherwise all later calls hang
+            with self.lock:
+                if data:
+                    self.cursor.execute(sql, data)
+                else:
+                    self.cursor.execute(sql)
+                self.connection.commit()
 
-            if data:
-                self.cursor.execute(sql, data)
-            else:
-                self.cursor.execute(sql)
-            self.connection.commit()
-
-            if fetchone:
-                records = self.cursor.fetchone()
-            elif fetchall:
-                records = self.cursor.fetchall()
-
-            self.lock.release()
+                if fetchone:
+                    records = self.cursor.fetchone()
+                elif fetchall:
+                    records = self.cursor.fetchall()
 
             return records
 
@@ -360,23 +357,6 @@ class WazeRouteHistory(object):
 
             record = self._sql(sql, fetchone=True)
 
-            try:
-                if table == 'locations':
-                    monitor_msg = ( f"Zone-{record[LOC_ZONE_ID]}, "
-                                    f"Time-{record[LOC_TIME]}, "
-                                    f"Dist-{record[LOC_DIST]}")
-                elif table == 'zones':
-                    monitor_msg = ( f"Zone-{record[ZON_ID]} "
-                                    f"({record[ZON_ZONE]})")
-            except:
-                monitor_msg = 'NoRecord'
-
-            if self.wazehist_recalculate_time_dist_running_flag is False:
-                post_monitor_msg(   Gb.devicename,
-                                    f"WazeHistDB > Get Record, "
-                                    f"Table-{table}, "
-                                    f"Criteria-{criteria}, "
-                                    f"{monitor_msg}")
             return record
 
         except:
@@ -401,11 +381,6 @@ class WazeRouteHistory(object):
 
             records = self._sql(sql, fetchall=True)
 
-            post_monitor_msg(   f"WazeHistDB > Get All Records, "
-                                f"Table-{table}, "
-                                f"Criteria-{criteria}, "
-                                f"RecdCnt-{len(records)}")
-
             return records
 
         except:
@@ -425,7 +400,7 @@ class WazeRouteHistory(object):
                                     in the zones table and the zone time/dist values need to be
                                     recalculated. Get the info from Waze and do not update the db.
         '''
-        if self.connection is None: return
+        if self.connection is None: return (0, 0, 0)
 
         try:
             zone_id = Gb.wazehist_zone_id.get(from_zone, 0)
@@ -506,21 +481,6 @@ class WazeRouteHistory(object):
             usage_data = [datetime_now(), cnt, location_id]
 
             self._update_record(UPDATE_LOCATION_USED, usage_data)
-
-            record = self._sql(sql, fetchone=True)
-            # self.lock.acquire(True)
-            # self.cursor.execute(sql)
-            # record = self.cursor.fetchone()
-            # self.lock.release()
-
-            if self.wazehist_recalculate_time_dist_running_flag is False:
-                post_monitor_msg(   Gb.devicename,
-                                    f"WazeHistDB > Update Usage Cnt, "
-                                    f"recdId={location_id}, "
-                                    f"Zone-{record[LOC_ZONE_ID]}, "
-                                    f"Time-{record[LOC_TIME]}, "
-                                    f"Dist-{record[LOC_DIST]}, "
-                                    f"Cnt-{cnt}")
 
         except:
             post_internal_error(traceback.format_exc)
@@ -620,9 +580,6 @@ class WazeRouteHistory(object):
                     zone_id   = self._add_record(ADD_ZONE_RECORD, zone_data)
                     Gb.wazehist_zone_id[from_zone] = zone_id
 
-                    post_monitor_msg(   f"WazeHistDB > Added zone, "
-                                        f"{from_zone}, "
-                                        f"zoneId-{zone_id}")
                     continue
 
                 # Fix the zone name if it different than the HA entity registry file. It was probably changed
@@ -698,6 +655,7 @@ class WazeRouteHistory(object):
         '''
         if self.connection is None: return
 
+        start_time = time.perf_counter()
 
         # Cycle through the zones. If the location change flag is set, cycle through the
         # Waze History Database for those zones and recalculate the time & distance.
@@ -719,7 +677,6 @@ class WazeRouteHistory(object):
             self.total_recd_cnt = self.total_recds_cnt = self.total_update_cnt = self.total_deleted_cnt = 0
 
             self.wazehist_recalculate_time_dist_running_flag = True
-            start_time = time.perf_counter()
             for zone, zone_id in Gb.wazehist_zone_id.items():
                 if self.wazehist_recalculate_time_dist_abort_flag:
                     break
@@ -894,9 +851,10 @@ class WazeRouteHistory(object):
                                                                     log_results_flag=False)
                 break
 
-            except WRCError as err:
-                retry_cnt += 1
+            # calc_route_info handles its own errors, this is a bad zone/wazehist location.
+            # Count it so the loop ends
             except Exception as err:
+                retry_cnt += 1
                 log_exception(err)
                 # post_internal_error('Update WazeHist Recd', traceback.format_exc)
 

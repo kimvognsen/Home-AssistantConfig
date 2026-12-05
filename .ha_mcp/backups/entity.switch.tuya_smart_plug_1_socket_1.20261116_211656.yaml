@@ -1,0 +1,27 @@
+# ha_mcp_backup
+schema_version: 1
+domain: entity
+entity_id: switch.tuya_smart_plug_1_socket_1
+captured: '2026-11-16T21:16:56.360115+00:00'
+tool: ha_set_entity
+config:
+  id: b74161ae3171055448d84b41df79bc60
+  entity_id: switch.tuya_smart_plug_1_socket_1
+  name: null
+  icon: null
+  area_id: null
+  device_class: null
+  aliases:
+  - null
+  labels:
+  - strom_maler
+  categories: {}
+  hidden_by: null
+  disabled_by: null
+  options:
+    conversation:
+      should_expose: true
+    cloud.alexa:
+      should_expose: true
+    cloud.google_assistant:
+      should_expose: true

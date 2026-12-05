@@ -1,40 +1,39 @@
 
 from ..global_variables import GlobalVariables as Gb
-from ..const            import (
-                                ICLOUD3,
-                                RARROW, RARROW2, HHMMSS_ZERO, DATETIME_ZERO, NONE_FNAME, INACTIVE,
+from ..const            import (ICLOUD3,
+                                HHMMSS_ZERO, DATETIME_ZERO, NONE_FNAME, INACTIVE,
                                 ICLOUD, MOBAPP, NO_MOBAPP, NO_IOSAPP, HOME,
-                                CONF_PARAMETER_TIME_STR,
-                                CONF_PICTURE_WWW_DIRS, CONF_SENSORS_HASH,
-                                CONF_FIXED_INTERVAL, CONF_EXIT_ZONE_INTERVAL,
-                                CONF_INZONE_INTERVALS, DEVICE_TYPE_INZONE_INTERVALS, IPAD_CELL, WATCH_WIFI,
-                                CONF_IC3_VERSION, CONF_ANALYTICS_ENABLED,
-                                CONF_EVLOG_CARD_DIRECTORY, CONF_EVLOG_CARD_PROGRAM, CONF_TRAVEL_TIME_FACTOR,
-                                CONF_UPDATE_DATE, CONF_VERSION_INSTALL_DATE, CONF_FIRST_SEEN,
-                                CONF_USERNAME, CONF_PASSWORD, CONF_LOCATE_ALL,
-                                CONF_SERVER_LOCATION, CONF_SERVER_LOCATION_NEEDED,
-                                CONF_DEVICES, CONF_IC3_DEVICENAME, CONF_FNAME,
-                                CONF_UNIT_OF_MEASUREMENT, CONF_TIME_FORMAT, CONF_LOG_LEVEL, CONF_LOG_LEVEL_DEVICES,
-                                CONF_DATA_SOURCE, CONF_LOG_ZONES,
-                                CONF_APPLE_ACCOUNT, CONF_AADEV_NAME,
-                                CONF_MOBILE_APP_DEVICE, CONF_IOSAPP_DEVICE,
-                                CONF_TRACKING_MODE, CONF_PASSWORD_SRP_ENABLED, CONF_EXCLUDED_SENSORS,
-                                CONF_PICTURE, CONF_INZONE_INTERVAL, CONF_TRACK_FROM_ZONES,
-                                CONF_DISPLAY_TEXT_AS,
-                                CONF_TRACK_FROM_BASE_ZONE,
-                                CF_DEFAULT_IC3_CONF_FILE,
-                                DEFAULT_PROFILE_CONF, DEFAULT_TRACKING_CONF, DEFAULT_GENERAL_CONF, DEFAULT_DEVICE_CONF,
-                                DEFAULT_SENSORS_CONF, DEFAULT_DEVICE_SENSORS_CONF, BASE,
-                                RANGE_DEVICE_CONF, RANGE_GENERAL_CONF, MIN, MAX, STEP, RANGE_UM,
-                                CF_PROFILE, CF_DATA, CF_TRACKING, CF_GENERAL, CF_SENSORS, CF_DEVICE_SENSORS,
-                                CONF_DEVICES, CONF_APPLE_ACCOUNTS, DEFAULT_APPLE_ACCOUNT_CONF,
-                                CONF_AUTH_METHODS, CURRENT, PUSH, HWKEY, TEXT, CURRENT,
+                                DEVICE_TYPE_INZONE_INTERVALS, IPAD_CELL, WATCH_WIFI,
+                                BASE,
+                                MIN, MAX, STEP, RANGE_UM,
                                 IC3LOG_FILENAME,
-                                BASE, TRACKED, MONITORED, EXCLUDED, TRACK, MONITOR,
-                                NLSP4, ZONE,
+                                BASE, TRACKED, MONITORED, EXCLUDED, TRACK, MONITOR, )
+from ..const_config     import (CONF_PARAMETER_TIME_STR, CONF_PICTURE_WWW_DIRS, CONF_SENSORS_HASH,
+                                CONF_FIXED_INTERVAL, CONF_EXIT_ZONE_INTERVAL,
+                                CONF_INZONE_INTERVALS, CONF_IC3_VERSION, CONF_ANALYTICS_ENABLED,
+                                CONF_EVLOG_CARD_DIRECTORY, CONF_EVLOG_CARD_PROGRAM,
+                                CONF_TRAVEL_TIME_FACTOR, CONF_UPDATE_DATE,
+                                CONF_VERSION_INSTALL_DATE, CONF_FIRST_SEEN,
+                                CONF_PASSWORD, CONF_LOCATE_ALL, CONF_SERVER_LOCATION,
+                                CONF_SERVER_LOCATION_NEEDED, CONF_DEVICES, CONF_IC3_DEVICENAME,
+                                CONF_FNAME, CONF_UNIT_OF_MEASUREMENT, CONF_TIME_FORMAT,
+                                CONF_LOG_LEVEL, CONF_LOG_LEVEL_DEVICES, CONF_DATA_SOURCE,
+                                CONF_LOG_ZONES, CONF_APPLE_ACCT, CONF_AADEV_NAME,
+                                CONF_APPLE_ACCT, CONF_AADEV_NAME, CONF_AADEV_DEVICE_ID,
+                                CONF_USERNAME, CONF_FAMSHR_NAME, CONF_FAMSHR_DEVICE_ID,
+                                CONF_MOBILE_APP_DEVICE, CONF_IOSAPP_DEVICE, CONF_TRACKING_MODE,
+                                CONF_PASSWORD_SRP_ENABLED, CONF_EXCLUDED_SENSORS, CONF_PICTURE,
+                                CONF_INZONE_INTERVAL, CONF_TRACK_FROM_ZONES, CONF_DISPLAY_TEXT_AS,
+                                CONF_TRACK_FROM_BASE_ZONE, CF_DEFAULT_IC3_CONF_FILE,
+                                DEFAULT_PROFILE_CONF, DEFAULT_TRACKING_CONF, DEFAULT_GENERAL_CONF,
+                                DEFAULT_DEVICE_CONF, DEFAULT_SENSORS_CONF,
+                                DEFAULT_DEVICE_SENSORS_CONF, RANGE_DEVICE_CONF, RANGE_GENERAL_CONF,
+                                CF_PROFILE, CF_DATA, CF_TRACKING, CF_GENERAL, CF_SENSORS,
+                                CF_DEVICE_SENSORS, CONF_APPLE_ACCOUNTS, DEFAULT_APPLE_ACCOUNT_CONF,
+                                CONF_AUTH_METHODS, CURRENT, PUSH, HWKEY, TEXT, ZONE,
                                 CONF_SENSORS_MONITORED_DEVICES, CONF_SENSORS_TRACK_FROM_ZONES,
-
-                                )
+                                CONF_DEVICE_TYPE, )
+from ..const_char       import (RARROW, RARROW2, NLSP4, )
 from ..const_sensor      import (SENSOR_DEFINITION, SENSOR_GROUPS, SENSOR_LIST_DISTANCE,
                                 SENSOR_FNAME, SENSOR_TYPE, SENSOR_ICON,
                                 SENSOR_ATTRS, SENSOR_DEFAULT, SENSOR_LIST_ALWAYS, ICLOUD3_SENSORS,
@@ -45,9 +44,9 @@ from ..const_sensor      import (SENSOR_DEFINITION, SENSOR_GROUPS, SENSOR_LIST_D
 from ..startup          import start_ic3
 from ..utils.utils      import (instr, is_empty, isnot_empty, ordereddict_to_dict, is_between,
                                 list_add, list_to_str, list_add, list_del, dict_del, get_string_hash,
-                                username_id, )
+                                apple_user, is_password_decode_error, )
 from ..utils.messaging  import (log_exception, _evlog, _log, log_info_msg, add_log_file_filter,
-                                log_debug_msg, open_ic3log_file, close_ic3log_file, )
+                                log_debug_msg, log_warning_msg, post_alert, open_ic3log_file, close_ic3log_file, )
 from ..utils.time_util  import (datetime_now, today, )
 
 from ..utils            import entity_reg_util as er_util
@@ -125,10 +124,13 @@ def read_icloud3_configuration_file(filename_suffix=''):
         Gb.conf_sensors        = Gb.conf_data[CF_SENSORS]
         Gb.conf_device_sensors = Gb.conf_data.get(CF_DEVICE_SENSORS, {})
 
+        Gb.conf_apple_acct_cnt = len(Gb.conf_apple_accounts)
+
         Gb.log_level           = Gb.conf_general[CONF_LOG_LEVEL]
         start_ic3.set_log_level(Gb.log_level)
 
         _add_parms_and_check_config_file()
+        _resolve_apple_conf_parameter_names()
 
         return True
 
@@ -218,6 +220,33 @@ def _reconstruct_conf_file():
     Gb.conf_file_data[CF_DATA]            = Gb.conf_data
 
 #--------------------------------------------------------------------
+def save_config_file_before_reset():
+    '''
+    Copy the configuration file to 'configuration_before_reset_<datetime>' before the
+    Apple Accounts and Devices are removed when iCloud3 is added again. The reset rewrites
+    'configuration' and the next startup rewrites 'configuration_backup' from it, so this
+    is the only copy that can be used to undo the reset (Issue #729).
+
+    Return:
+        The filename of the copy, '' if it could not be saved
+    '''
+    datetime = datetime_now().replace('-', '.').replace(':', '.').replace(' ', '-')
+    reset_filename = f"{Gb.icloud3_config_filename}_before_reset_{datetime}"
+
+    try:
+        if file_io.file_exists(Gb.icloud3_config_filename) is False:
+            return ''
+
+        file_io.copy_file(Gb.icloud3_config_filename, reset_filename)
+        log_info_msg(f"Configuration File > Saved before reset-{reset_filename}")
+        return reset_filename
+
+    except Exception as err:
+        log_exception(err)
+
+    return ''
+
+#--------------------------------------------------------------------
 def _restore_config_file_from_backup():
 
     datetime = datetime_now().replace('-', '.').replace(':', '.').replace(' ', '-')
@@ -268,6 +297,7 @@ def _add_parms_and_check_config_file():
         update_config_file_flag = _verify_tracking_parameters_values() or update_config_file_flag
         update_config_file_flag = _verify_apple_acct_parameters_values() or update_config_file_flag
         update_config_file_flag = _verify_device_parameters_values()   or update_config_file_flag
+        update_config_file_flag = _verify_apple_accts_have_tracked_device() or update_config_file_flag
 
         if Gb.conf_profile.get(CONF_FIRST_SEEN) == '':
             Gb.conf_profile[CONF_FIRST_SEEN] = datetime_now()
@@ -283,8 +313,84 @@ def _add_parms_and_check_config_file():
 
     except Exception as err:
         _LOGGER.exception(err)
-        _LOGGER.error(  "iCloud3 > An error occured verifying the iCloud3 "
+        _LOGGER.error(  "iCloud3: An error occured verifying the iCloud3 "
                         "Configuration File. Will continue.")
+
+#--------------------------------------------------------------------
+def _resolve_apple_conf_parameter_names():
+    '''
+    The Apple Account config file parameter names changed in v3.8.0:
+        username            --> apple_id
+        famshr_devicename   --> appdev_name
+        famshr_device_id    --> appdev_device_id
+
+    The new names are used in the code. The old names are retained
+    until a later version for compatibility whdn reverting to an
+    earlier (v3.7.x) release.
+
+    This keeps everything in sync
+    '''
+
+    # Check Apple Account parameters
+    cd_idx = -1
+    for conf_apple_acct in Gb.conf_apple_accounts.copy():
+        cd_idx += 1
+        if CONF_USERNAME not in conf_apple_acct:
+            continue
+        if conf_apple_acct[CONF_APPLE_ACCT] != conf_apple_acct[CONF_USERNAME]:
+            conf_apple_acct = sync_apple_id_username_parameter(conf_apple_acct)
+            Gb.conf_apple_accounts[cd_idx] = conf_apple_acct
+
+    # Check iCloud3 Device parameters
+    cd_idx = -1
+    for conf_device in Gb.conf_devices.copy():
+        cd_idx += 1
+        if CONF_FAMSHR_NAME not in conf_device:
+            continue
+        if (conf_device[CONF_AADEV_NAME] != conf_device[CONF_FAMSHR_NAME]
+                or conf_device[CONF_AADEV_DEVICE_ID] != conf_device[CONF_FAMSHR_DEVICE_ID]):
+            conf_device = sync_aadev_name_famshr_parameter(conf_device)
+            Gb.conf_devices[cd_idx] = conf_device
+
+#....................................................................
+def sync_apple_id_username_parameter(conf_apple_acct):
+    # Apple Acct apple_id/username
+    try:
+        if CONF_USERNAME not in conf_apple_acct:
+            return conf_apple_acct
+
+        if conf_apple_acct[CONF_APPLE_ACCT] == '':
+            conf_apple_acct[CONF_APPLE_ACCT] = conf_apple_acct[CONF_USERNAME]
+        elif conf_apple_acct[CONF_APPLE_ACCT] != conf_apple_acct[CONF_USERNAME]:
+            conf_apple_acct[CONF_USERNAME] = conf_apple_acct[CONF_APPLE_ACCT]
+
+    except Exception as err:
+        log_exception(err)
+
+    return conf_apple_acct
+
+#....................................................................
+def sync_aadev_name_famshr_parameter(conf_device):
+    # Apple Device Name
+    try:
+        if CONF_FAMSHR_NAME not in conf_device:
+            return conf_device
+
+        if conf_device[CONF_AADEV_NAME] == 'None':
+            conf_device[CONF_AADEV_NAME] = conf_device[CONF_FAMSHR_NAME]
+        elif conf_device[CONF_AADEV_NAME] != conf_device[CONF_FAMSHR_NAME]:
+            conf_device[CONF_FAMSHR_NAME] = conf_device[CONF_AADEV_NAME]
+
+        # Apple Device ID
+        if conf_device[CONF_AADEV_DEVICE_ID] == '':
+            conf_device[CONF_AADEV_DEVICE_ID] = conf_device[CONF_FAMSHR_DEVICE_ID]
+        elif conf_device[CONF_AADEV_DEVICE_ID] != conf_device[CONF_FAMSHR_DEVICE_ID]:
+            conf_device[CONF_FAMSHR_DEVICE_ID] = conf_device[CONF_AADEV_DEVICE_ID]
+
+    except Exception as err:
+        log_exception(err)
+
+    return conf_device
 
 #--------------------------------------------------------------------
 def set_conf_devices_index_by_devicename():
@@ -309,21 +415,22 @@ def get_conf_device(devicename):
     return Gb.conf_devices[idx]
 
 #-------------------------------------------------------------------------------------------
-async def async_load_icloud3_ha_config_yaml(ha_config_yaml):
+# UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+# async def async_load_icloud3_ha_config_yaml(ha_config_yaml):
 
-    Gb.ha_config_yaml_icloud3_platform = {}
-    if ha_config_yaml == '':
-        return
+#     Gb.ha_config_yaml_icloud3_platform = {}
+#     if ha_config_yaml == '':
+#         return
 
-    ha_config_yaml_devtrkr_platforms = ordereddict_to_dict(ha_config_yaml)['device_tracker']
+#     ha_config_yaml_devtrkr_platforms = ordereddict_to_dict(ha_config_yaml)['device_tracker']
 
-    ic3_ha_config_yaml = {}
-    for ha_config_yaml_platform in ha_config_yaml_devtrkr_platforms:
-        if ha_config_yaml_platform['platform'] == 'icloud3':
-            ic3_ha_config_yaml = ha_config_yaml_platform.copy()
-            break
+#     ic3_ha_config_yaml = {}
+#     for ha_config_yaml_platform in ha_config_yaml_devtrkr_platforms:
+#         if ha_config_yaml_platform['platform'] == 'icloud3':
+#             ic3_ha_config_yaml = ha_config_yaml_platform.copy()
+#             break
 
-    Gb.ha_config_yaml_icloud3_platform = ordereddict_to_dict(ic3_ha_config_yaml)
+#     Gb.ha_config_yaml_icloud3_platform = ordereddict_to_dict(ic3_ha_config_yaml)
 
 #--------------------------------------------------------------------
 def build_log_file_filters():
@@ -332,11 +439,11 @@ def build_log_file_filters():
         aa_idx = 0
         for conf_apple_acct in Gb.conf_apple_accounts:
             aa_idx += 1
-            if conf_apple_acct[CONF_USERNAME] == '':
+            if conf_apple_acct[CONF_APPLE_ACCT] == '':
                 continue
 
-            add_log_file_filter(conf_apple_acct[CONF_USERNAME], f"**{aa_idx}**")
-            add_log_file_filter(conf_apple_acct[CONF_USERNAME].upper(), f"**{aa_idx}**")
+            add_log_file_filter(conf_apple_acct[CONF_APPLE_ACCT], f"**{aa_idx}**")
+            add_log_file_filter(conf_apple_acct[CONF_APPLE_ACCT].upper(), f"**{aa_idx}**")
             add_log_file_filter(conf_apple_acct[CONF_PASSWORD])
             add_log_file_filter(decode_password(conf_apple_acct[CONF_PASSWORD]))
 
@@ -397,40 +504,48 @@ def build_initial_config_file_structure():
         pass
 
 #--------------------------------------------------------------------
-def conf_apple_acct(idx_or_username):
+def conf_apple_acct(idx_or_apple_id):
     '''
     Extract and return the Apple Account configuration item by it's index or
-    by username
+    by apple_id
 
     Returns:
         - conf_apple_acct = dictionary item
         - conf_apple_acct_idx = index
+                -1 = The apple_id is not in the config. Do not use it to update
+                Gb.conf_apple_accounts, a default index would overwrite another acct.
     '''
     try:
-        if len(Gb.conf_apple_accounts) == 0:
+        if (len(Gb.conf_apple_accounts) == 0
+                and type(idx_or_apple_id) is not str):
             return (DEFAULT_APPLE_ACCOUNT_CONF.copy(), 0)
 
         # Get conf_apple_acct by it's index
-        if type(idx_or_username) is int:
-            if is_between(idx_or_username, 0, len(Gb.conf_apple_accounts)-1):
-                conf_apple_acct = Gb.conf_apple_accounts[idx_or_username].copy()
+        if type(idx_or_apple_id) is int:
+            if is_between(idx_or_apple_id, 0, len(Gb.conf_apple_accounts)-1):
+                conf_apple_acct = Gb.conf_apple_accounts[idx_or_apple_id].copy()
                 conf_apple_acct[CONF_PASSWORD] = decode_password(conf_apple_acct[CONF_PASSWORD])
-                return (conf_apple_acct, idx_or_username)
+                return (conf_apple_acct, idx_or_apple_id)
 
             else:
                 return (DEFAULT_APPLE_ACCOUNT_CONF.copy(), -1)
 
-        # Get conf_apple_acct by it's username
-        elif type(idx_or_username) is str:
+        # Get conf_apple_acct by it's apple_id
+        elif type(idx_or_apple_id) is str:
             if is_empty(Gb.conf_apple_accounts):
                 return (DEFAULT_APPLE_ACCOUNT_CONF.copy(), -1)
 
             conf_apple_acct_idx = -1
             for conf_apple_acct in Gb.conf_apple_accounts:
                 conf_apple_acct_idx += 1
-                if conf_apple_acct[CONF_USERNAME] == idx_or_username:
+                if conf_apple_acct[CONF_APPLE_ACCT] == idx_or_apple_id:
+                    # Return the live item, not a copy - AppleAcct and the config_flow update
+                    # it in place. The in-memory passwords are already decoded
+                    # (decode_all_passwords), encode_all_passwords runs on the config file write.
                     conf_apple_acct[CONF_PASSWORD] = decode_password(conf_apple_acct[CONF_PASSWORD])
                     return (conf_apple_acct, conf_apple_acct_idx)
+
+            return (DEFAULT_APPLE_ACCOUNT_CONF.copy(), -1)
 
     except Exception as err:
         log_exception(err)
@@ -440,36 +555,38 @@ def conf_apple_acct(idx_or_username):
 
 
 #--------------------------------------------------------------------
-def apple_acct_username_password(idx):
-    '''
-    Extract and return the Apple Account username & password
+# UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+# def apple_acct_apple_id_password(idx):
+#     '''
+#     Extract and return the Apple Account apple_id & password
 
-    Note: idx = -1 when adding a new username
-    '''
-    if idx < 0 or idx > (len(Gb.conf_apple_accounts)-1):
-        return ('', '', '', True)
+#     Note: idx = -1 when adding a new apple_id
+#     '''
+#     if idx < 0 or idx > (len(Gb.conf_apple_accounts)-1):
+#         return ('', '', '', True)
 
-    try:
-        return (Gb.conf_apple_accounts[idx][CONF_USERNAME],
-            decode_password(Gb.conf_apple_accounts[idx][CONF_PASSWORD]),
-            Gb.conf_apple_accounts[idx][CONF_LOCATE_ALL])
-    except:
-        return ('', '', '' , True)
+#     try:
+#         return (Gb.conf_apple_accounts[idx][CONF_APPLE_ACCT],
+#             decode_password(Gb.conf_apple_accounts[idx][CONF_PASSWORD]),
+#             Gb.conf_apple_accounts[idx][CONF_LOCATE_ALL])
+#     except:
+#         return ('', '', '' , True)
 
 #--------------------------------------------------------------------
-def apple_acct_password_for_username(username):
-    '''
-    Extract and return the Apple Account password for a username
-    '''
-    if username is None:
-        return ''
+# UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+# def apple_acct_password_for_apple_id(apple_id):
+#     '''
+#     Extract and return the Apple Account password for a apple_id
+#     '''
+#     if apple_id is None:
+#         return ''
 
-    try:
-        return [apple_acct[CONF_PASSWORD]
-                                for apple_acct in Gb.conf_apple_accounts
-                                if apple_acct[CONF_USERNAME] == username][0]
-    except:
-        return ''
+#     try:
+#         return [apple_acct[CONF_PASSWORD]
+#                                 for apple_acct in Gb.conf_apple_accounts
+#                                 if apple_acct[CONF_APPLE_ACCT] == apple_id][0]
+#     except:
+#         return ''
 
 #-------------------------------------------------------------------------------------------
 def device_cnts():
@@ -857,15 +974,16 @@ def _verify_apple_acct_parameters_values():
         conf_auth_methods = conf_apple_acct[CONF_AUTH_METHODS]
         current_method    = conf_auth_methods[CURRENT]
 
-
         if (current_method == 'text' and 'text_1' in conf_auth_methods):
             current_method = 'text_1'
-            update_configuration_flag = True
-        if current_method not in conf_auth_methods:
+        # 'push' is not an auth_methods key, it is always valid
+        if current_method != PUSH and current_method not in conf_auth_methods:
             current_method = PUSH
-            update_configuration_flag = True
-        if (current_method != HWKEY and conf_auth_methods[HWKEY] != ''):
+        if (current_method != HWKEY and conf_auth_methods.get(HWKEY, '') != ''):
             current_method = HWKEY
+
+        if current_method != conf_auth_methods[CURRENT]:
+            conf_auth_methods[CURRENT] = current_method
             update_configuration_flag = True
 
     return update_configuration_flag
@@ -894,20 +1012,128 @@ def _verify_device_parameters_values():
             conf_device[CONF_FIXED_INTERVAL] = 3.0
             update_configuration_flag = True
 
-        return update_configuration_flag
+    return update_configuration_flag
 
 #--------------------------------------------------------------------
-def _convert_hhmmss_to_minutes(conf_group):
+def _verify_apple_accts_have_tracked_device():
+    '''
+    Startup check (config file load). See verify_apple_accts_have_tracked_device.
 
-    time_fields = {pname: _hhmmss_to_minutes(pvalue)
-                            for pname, pvalue in conf_group.items()
-                            if (pname in CONF_PARAMETER_TIME_STR
-                                    and instr(str(pvalue), ':'))}
-    if time_fields != {}:
-        conf_group.update(time_fields)
-        return True
+    Return:
+        True  - A device was changed, the configuration file needs to be updated
+    '''
+    changed_msgs = verify_apple_accts_have_tracked_device()
+    for changed_msg in changed_msgs:
+        log_warning_msg(changed_msg)
 
-    return False
+    # The Event Log does not exist yet when the config file is loaded at HA startup
+    # (__init__). They are posted in Stage 1 (post_tracked_device_alerts).
+    tracked_device_alert_msgs.extend(changed_msgs)
+
+    return changed_msgs != []
+
+#--------------------------------------------------------------------
+tracked_device_alert_msgs = []
+
+def post_tracked_device_alerts():
+    '''
+    Post the startup tracking mode changes (_verify_apple_accts_have_tracked_device)
+    on the Event Log. Called in Stage 1 after the Event Log is set up.
+    '''
+    for alert_msg in tracked_device_alert_msgs:
+        post_alert(alert_msg)
+
+    tracked_device_alert_msgs.clear()
+
+#--------------------------------------------------------------------
+def verify_apple_accts_have_tracked_device(changed_devicename=None):
+    '''
+    Every Apple Account must have at least one tracked device. An account is only
+    refreshed when one of its tracked devices needs a location. Without one, its
+    token expires and every refresh needs a Password signin (keep alive, retries).
+
+    A Monitored device uses the data refreshed by a Tracked device in the same Apple
+    Acct. If an Apple Acct has Monitored devices but no Tracked ones, change the
+    tracking mode of one of the Monitored devices (an iPhone, then an iPad, then any
+    other device) to Tracked. An Apple Acct whose devices are all Inactive (or has no
+    devices) is ok, it is logged into to get its device list but is not refreshed.
+    The user can reassign Tracked to another device in Configure. This is done at
+    startup and when Configure
+    updates the configuration file (step_common.async_write_icloud3_configuration_file).
+
+    changed_devicename:
+        The device just changed in Configure (Monitor, Inactive, Apple Acct). Another
+        device is selected before it so the user's change is not undone, it is only
+        used when it is the Apple Acct's only device.
+
+    Return:
+        [msgs] - A message for each device that was changed. The conf_devices were
+                updated but the configuration file was not written.
+    '''
+    DEVICE_TYPE_PRIORITY = ['iphone', 'ipad']
+
+    changed_msgs = []
+
+    try:
+        for conf_apple_acct in Gb.conf_apple_accounts:
+            apple_id = conf_apple_acct.get(CONF_USERNAME, '')
+            if is_empty(apple_id):
+                continue
+
+            acct_conf_devices = [conf_device
+                                    for conf_device in Gb.conf_devices
+                                    if (conf_device.get(CONF_APPLE_ACCT) == apple_id
+                                        and conf_device.get(CONF_AADEV_NAME, NONE_FNAME)
+                                                .startswith(NONE_FNAME) is False)]
+
+            # No devices are assigned to it or they are all Inactive, it is not refreshed
+            if (acct_conf_devices == []
+                    or [conf_device for conf_device in acct_conf_devices
+                            if conf_device.get(CONF_TRACKING_MODE) == TRACK]):
+                continue
+
+            acct_conf_devices = [conf_device for conf_device in acct_conf_devices
+                                    if conf_device.get(CONF_TRACKING_MODE) == MONITOR]
+            if acct_conf_devices == []:
+                continue
+
+            def _priority(conf_device):
+                device_type = str(conf_device.get(CONF_DEVICE_TYPE, '')).lower()
+                changed_idx = 1 if conf_device.get(CONF_IC3_DEVICENAME) == changed_devicename else 0
+                type_idx = (DEVICE_TYPE_PRIORITY.index(device_type)
+                                if device_type in DEVICE_TYPE_PRIORITY
+                                else len(DEVICE_TYPE_PRIORITY))
+                return (changed_idx, type_idx)
+
+            conf_device = min(acct_conf_devices, key=_priority)
+            old_tracking_mode = conf_device.get(CONF_TRACKING_MODE)
+            conf_device[CONF_TRACKING_MODE] = TRACK
+
+            changed_msgs.append(
+                    f"Apple Acct > {apple_user(apple_id)}, An Apple Account must have at "
+                    f"least one Tracked device when it has Monitored devices. The tracking mode of "
+                    f"{conf_device.get(CONF_FNAME)} ({conf_device.get(CONF_IC3_DEVICENAME)}) "
+                    f"was changed from {str(old_tracking_mode).title()} to Tracked. "
+                    f"It can be reassigned to another device in Configure > iCloud3 Devices")
+
+    except Exception as err:
+        log_exception(err)
+
+    return changed_msgs
+
+#--------------------------------------------------------------------
+# UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+# def _convert_hhmmss_to_minutes(conf_group):
+
+#     time_fields = {pname: _hhmmss_to_minutes(pvalue)
+#                             for pname, pvalue in conf_group.items()
+#                             if (pname in CONF_PARAMETER_TIME_STR
+#                                     and instr(str(pvalue), ':'))}
+#     if time_fields != {}:
+#         conf_group.update(time_fields)
+#         return True
+
+#     return False
 
 def _hhmmss_to_minutes(hhmmss):
         hhmmss_parts = hhmmss.split(':')
@@ -946,17 +1172,18 @@ def _update_sensors():
         return True
 
 #-----------------------------------------------------------
-def _update_device_sensors():
-    '''
-    Update Gb.conf_device_sensors with new fields
-    '''
-    if (CF_DEVICE_SENSORS not in Gb.conf_data
-            or is_empty(Gb.conf_device_sensors)
-            or CONF_EXCLUDED_SENSORS not in Gb.conf_device_sensors):
-        Gb.conf_device_sensors = DEFAULT_DEVICE_SENSORS_CONF.copy()
-        return True
+# UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+# def _update_device_sensors():
+#     '''
+#     Update Gb.conf_device_sensors with new fields
+#     '''
+#     if (CF_DEVICE_SENSORS not in Gb.conf_data
+#             or is_empty(Gb.conf_device_sensors)
+#             or CONF_EXCLUDED_SENSORS not in Gb.conf_device_sensors):
+#         Gb.conf_device_sensors = DEFAULT_DEVICE_SENSORS_CONF.copy()
+#         return True
 
-    return False
+#     return False
 
 #-------------------------------------------------------------------
 def _update_tracking_parameters():
@@ -984,22 +1211,23 @@ def _update_apple_acct_parameters():
     for conf_apple_acct in conf_apple_accts:
         cd_idx += 1
 
-        # v3.6-Change hwkey from list to str, delete hwkey_1 & hwkey_2
-        conf_auth_methods = conf_apple_acct[CONF_AUTH_METHODS]
-
         try:
-            if (HWKEY in conf_auth_methods and type(conf_auth_methods[HWKEY]) != str):
-                dict_del(conf_auth_methods, HWKEY)
-            dict_del(conf_auth_methods, 'hwkey_1')
-            dict_del(conf_auth_methods, 'hwkey_2')
+            # v3.6-Change hwkey from list to str, delete hwkey_1 & hwkey_2
+            if CONF_AUTH_METHODS in conf_apple_acct:
+                conf_auth_methods = conf_apple_acct[CONF_AUTH_METHODS]
 
-            if 'current' not in conf_auth_methods:
-                conf_auth_methods[CURRENT] = conf_auth_methods.get('last_method', PUSH)
-                dict_del(conf_auth_methods, 'last_method')
+                if (HWKEY in conf_auth_methods and type(conf_auth_methods[HWKEY]) != str):
+                    dict_del(conf_auth_methods, HWKEY)
+                dict_del(conf_auth_methods, 'hwkey_1')
+                dict_del(conf_auth_methods, 'hwkey_2')
 
-            if HWKEY not in conf_auth_methods:
-                conf_auth_methods[HWKEY] = ''
-            update_flag = True
+                if 'current' not in conf_auth_methods:
+                    conf_auth_methods[CURRENT] = conf_auth_methods.get('last_method', PUSH)
+                    dict_del(conf_auth_methods, 'last_method')
+
+                if HWKEY not in conf_auth_methods:
+                    conf_auth_methods[HWKEY] = ''
+                update_flag = True
 
         except Exception as err:
             log_exception(err)
@@ -1010,7 +1238,7 @@ def _update_apple_acct_parameters():
 
         if new_items or del_items:
             log_info_msg(   f"Updated Configuration File items (Apple Acct), "
-                            f"{username_id(conf_apple_acct[CONF_USERNAME])}, "
+                            f"{apple_user(conf_apple_acct[CONF_APPLE_ACCT])}, "
                             f"Added-{new_items}, Deleted-{del_items})")
 
             Gb.conf_apple_accounts[cd_idx] = conf_apple_acct
@@ -1046,8 +1274,14 @@ def _update_general_parameters():
     '''
     Update Gb.conf_general with new fields
     '''
+    update_flag = False
     Gb.conf_general, del_items = _delete_items_from_conf_dict(Gb.conf_general, DEFAULT_GENERAL_CONF)
     Gb.conf_general, new_items = _insert_items_into_conf_dict(Gb.conf_general, DEFAULT_GENERAL_CONF)
+
+    if 'all' in Gb.conf_general[CONF_LOG_LEVEL_DEVICES]:
+        list_del(Gb.conf_general[CONF_LOG_LEVEL_DEVICES], 'all')
+        list_add(Gb.conf_general[CONF_LOG_LEVEL_DEVICES], TRACK)
+        update_flag = True
 
     inzone_intervals = {device_type: interval for device_type, interval in DEVICE_TYPE_INZONE_INTERVALS.items()
                                         if device_type not in Gb.conf_general[CONF_INZONE_INTERVALS]}
@@ -1056,12 +1290,7 @@ def _update_general_parameters():
         for device_type, interval in inzone_intervals.items():
             Gb.conf_general[CONF_INZONE_INTERVALS][device_type] = interval
 
-        # if IPAD_CELL not in Gb.conf_general[CONF_INZONE_INTERVALS]:
-        # Gb.conf_general[CONF_INZONE_INTERVALS][IPAD_CELL] = DEVICE_TYPE_INZONE_INTERVALS[IPAD_CELL]
-        # Gb.conf_general[CONF_INZONE_INTERVALS][WATCH_WIFI] = DEVICE_TYPE_INZONE_INTERVALS[WATCH_WIFI]
-        # Gb.conf_general[CONF_INZONE_INTERVALS][MAC] = DEVICE_TYPE_INZONE_INTERVALS[MAC]
-
-    if new_items or del_items:
+    if new_items or del_items or update_flag:
         log_info_msg(   f"Updated Configuration File items (General), "
                         f"Added-{new_items}, Deleted-{del_items})")
         return True
@@ -1127,11 +1356,26 @@ def encode_all_passwords():
 
 #--------------------------------------------------------------------
 def decode_all_passwords():
+    '''
+    Decode the Apple Acct passwords into Gb.AppleAcct_password_by_apple_id.
+
+    A password that can not be decoded (the configuration file was edited or is
+    corrupted) is added to Gb.upw_decode_error_apple_ids. It is not sent to Apple,
+    ValidateAppleAcctUPW sets its upw code to 401.2, the Apple Acct is not logged
+    into and a Repairs issue is created so the password can be entered again.
+    '''
+    Gb.upw_decode_error_apple_ids = set()
 
     try:
         for apple_acct in Gb.conf_apple_accounts:
-            Gb.AppleAcct_password_by_username[apple_acct[CONF_USERNAME]] = \
-                decode_password(apple_acct[CONF_PASSWORD])
+            apple_id = apple_acct[CONF_APPLE_ACCT]
+            password = apple_acct[CONF_PASSWORD]
+            Gb.AppleAcct_password_by_apple_id[apple_id] = decode_password(password)
+
+            if is_password_decode_error(password):
+                Gb.upw_decode_error_apple_ids.add(apple_id)
+                _LOGGER.error(  f"iCloud3: {apple_user(apple_id)}, The Apple Account password "
+                                f"in the iCloud3 configuration file can not be decoded")
 
     except Exception as err:
         _LOGGER.exception(err)
@@ -1169,7 +1413,9 @@ def base64_encode(password):
     # return encoded.rstrip("=")
 
     try:
-        password_bytes = password.encode('ascii')
+        # utf-8, not ascii, so a password with a non-ascii character is encoded. An
+        # ascii password encodes the same either way.
+        password_bytes = password.encode('utf-8')
         base64_bytes = base64.b64encode(password_bytes)
         return base64_bytes.decode('ascii')
 
@@ -1185,6 +1431,9 @@ def decode_password(password):
 
     Return:
         Decoded password
+        The encoded password unchanged if it can not be decoded (is_password_decode_error).
+        Stripping the '««»»' would turn it into a plain text password that is
+        encoded again as a different, valid looking one.
     '''
     try:
         # If the password in the configuration file is not encoded (no '««' or '»»')
@@ -1197,26 +1446,27 @@ def decode_password(password):
 
         # Decode password if it is encoded and has the '««password»»' format
         if (password.startswith('««') or password.endswith('»»')):
-            password = password.replace('«', '').replace('»', '')
-            return base64_decode(password)
+            return base64_decode(password.replace('«', '').replace('»', ''))
 
     except Exception as err:
-        _LOGGER.exception(err)
-        password = password.replace('«', '').replace('»', '')
+        # Corrupted, decode_all_passwords reports it
+        pass
 
     return password
 
 def base64_decode(string):
     """
     Decode the string via base64 decoder
+    validate=True - A character that is not base64 is an error, not skipped
+    utf-8         - See base64_encode, an ascii password decodes the same either way
     """
     # padding = 4 - (len(string) % 4)
     # string = string + ("=" * padding)
     # return base64.urlsafe_b64decode(string)
 
     base64_bytes = string.encode('ascii')
-    string_bytes = base64.b64decode(base64_bytes)
-    return string_bytes.decode('ascii')
+    string_bytes = base64.b64decode(base64_bytes, validate=True)
+    return string_bytes.decode('utf-8')
 
 #--------------------------------------------------------------------
 def count_lines_of_code(start_directory, total_file_lines=0, total_code_lines=0, begin_start=None):

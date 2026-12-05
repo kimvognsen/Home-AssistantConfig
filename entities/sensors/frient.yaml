@@ -37,9 +37,11 @@
   end: '{{ now() }}'
 
 - platform: integration
-  source: sensor.dobbelt_udtag_energimaler_power
-  name: dobbelt_udtag_energimaler_energy
+  source: sensor.kokken_dobbelt_udtag_energimaler_tuya_local_elektrisk_effekt
+  name: Sonos hjøtaler i køkkenet
   unit_prefix: k
-  round: 2
+  round: 4
   unit_time: h
-  method: trapezoidal
+  method: left
+  max_sub_interval:
+    minutes: 5

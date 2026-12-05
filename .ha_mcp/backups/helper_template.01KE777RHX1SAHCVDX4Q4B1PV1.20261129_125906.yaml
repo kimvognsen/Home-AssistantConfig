@@ -1,0 +1,31 @@
+# ha_mcp_backup
+schema_version: 1
+domain: helper_template
+entity_id: 01KE777RHX1SAHCVDX4Q4B1PV1
+captured: '2026-11-29T12:59:06.942278+00:00'
+tool: ha_config_set_helper
+config:
+  entry_id: 01KE777RHX1SAHCVDX4Q4B1PV1
+  options:
+    name: "V\xE6rksted radiator heater"
+    template_type: switch
+    turn_off:
+    - action: climate.turn_off
+      data: {}
+      metadata: {}
+      target:
+        device_id: 8d4dc88178dd4d6f98b2fee9d79c8568
+    turn_on:
+    - action: climate.turn_on
+      data: {}
+      metadata: {}
+      target:
+        entity_id: climate.el_radiator_i_varksted
+    value_template: '{{ is_state(''climate.el_radiator_i_varksted'', ''heat'')         or
+      is_state_attr(''climate.el_radiator_i_varksted'', ''hvac_action'', ''heating'')
+      }}'
+  entities:
+  - entity_id: switch.vaerksted_radiator_heater
+    unique_id: 01KE777RHX1SAHCVDX4Q4B1PV1
+    name: null
+    original_name: "V\xE6rksted radiator heater"

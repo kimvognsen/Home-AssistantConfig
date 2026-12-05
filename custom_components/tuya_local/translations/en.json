@@ -156,6 +156,7 @@
                             "chamber_low_temperature": "Chamber low temperature",
                             "chamber_overheat": "Chamber overheat",
                             "communication_error": "Communication error",
+                            "door_open": "Door open",
                             "drain_blocked": "Drain blocked",
                             "evaporation_tray_low_temperature": "Evaporation tray low temperature",
                             "evaporation_tray_overheat": "Evaporation tray overheat",
@@ -163,6 +164,8 @@
                             "firewall_sensor_fault": "Firewall sensor fault",
                             "gas_leak": "Gas leak",
                             "heating_fault": "Heating fault",
+                            "high_temperature": "High temperature",
+                            "low_temperature": "Low temperature",
                             "no_water": "No water",
                             "ok": "OK",
                             "overflow": "Overflow",
@@ -354,6 +357,19 @@
                     }
                 }
             },
+            "fireplace": {
+                "name": "Fireplace",
+                "state_attributes": {
+                    "preset_mode": {
+                        "state": {
+                            "low": "Low",
+                            "medium": "Medium",
+                            "high": "High",
+                            "flame_only": "Flame only"
+                        }
+                    }
+                }
+            },
             "heater": {
                 "name": "Heater",
                 "state_attributes": {
@@ -451,6 +467,7 @@
                             "medium": "Medium",
                             "high": "High",
                             "strong": "Strong",
+                            "fresh": "Fresh",
                             "displayoff": "Display off"
                         }
                     }
@@ -704,6 +721,13 @@
                     "slovak": "Slovenčina",
                     "thai": "ไทย",
                     "vietnamese": "Tiếng Việt",
+                    "english_au": "English (Australia)",
+                    "english_ca": "English (Canada)",
+                    "english_in": "English (India)",
+                    "english_us": "English (United States)",
+                    "french_ca": "Français (Canada)",
+                    "hindi": "हिंदी",
+                    "spanish_us": "Español (Estados Unidos)",
                     "off": "Off"
                 }
             },
@@ -724,7 +748,11 @@
                     "custom": "Custom",
                     "mode_1": "Mode 1",
                     "mode_2": "Mode 2",
-                    "mode_3": "Mode 3"
+                    "mode_3": "Mode 3",
+                    "door": "Door",
+                    "24h": "24 hours",
+                    "30m": "30 minutes",
+                    "1m": "1 minute"
                 }
             },
             "mopping": {

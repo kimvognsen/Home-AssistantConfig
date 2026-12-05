@@ -1,0 +1,1475 @@
+# ha_mcp_backup
+schema_version: 1
+domain: dashboard
+entity_id: lovelace-mobile
+captured: '2026-11-16T21:16:38.449213+00:00'
+tool: ha_config_set_dashboard
+config:
+  dashboard:
+    require_admin: false
+    show_in_sidebar: true
+    icon: mdi:cellphone
+    title: Mobile
+    url_path: lovelace-mobile
+    mode: storage
+    id: lovelace_mobile
+  config:
+    button_card_templates:
+      light_button:
+        aspect_ratio: 4/3
+        color_type: icon
+        hold_action:
+          action: more-info
+          haptic: selection
+        label: "[[[ var bri = entity.attributes.brightness && Math.round(entity.attributes.brightness\
+          \ / 2.55);  if\n  (entity.state === 'on') return (bri ? (bri+\"%\") : 'On');\
+          \ else return \"Off\"; ]]]\n"
+        layout: icon_label
+        show_label: true
+        show_name: true
+        state:
+        - styles:
+            card:
+            - border: solid 1px var(--paper-item-icon-active-color)
+            - box-shadow: 0px 0px 10px 3px var(--paper-item-icon-active-color)
+            label:
+            - color: var(--paper-item-icon-active-color)
+          value: 'on'
+        - styles:
+            card:
+            - border: solid 1px var(--primary-color)
+            - box-shadow: none
+          value: 'off'
+        - icon: mdi:alert
+          label: Lost
+          styles:
+            card:
+            - border: 'solid 1px #7f7f7f'
+            - box-shadow: none
+            icon:
+            - color: '#ff0000'
+            - opacity: 0.4
+            label:
+            - color: '#7f7f7f'
+            name:
+            - color: '#7f7f7f'
+          value: unavailable
+        styles:
+          card:
+          - border-radius: 10px
+          - padding: 6px 6px 6px 6px
+          - margin: 0% 0% 0% 0%
+          - --ha-card-background: rgba(0, 0, 0, 0)
+          grid:
+          - grid-template-areas: '"i l l" "n n n"'
+          - grid-template-rows: 33% auto
+          - grid-template-columns: 33% auto
+          icon:
+          - width: 28px
+          - padding: 0px 0px 0px 0px
+          - color: var(--button-card-light-color-no-temperature)
+          label:
+          - font-size: 12px
+          - justify-self: right
+          - padding: 0px 0px 0px 0px
+          - color: var(--secondary-text-color)
+          name:
+          - justify-self: middle
+          - align-self: end
+          - font-size: 14px
+          - padding: 0px 0px 0px 0px
+          - color: var(--primary-text-color)
+          - white-space: normal
+        tap_action:
+          action: toggle
+    title: Hasselhaven
+    views:
+    - path: Home
+      title: Home
+      icon: mdi:home-outline
+      badges: []
+      cards:
+      - type: grid
+        cards:
+        - type: grid
+          columns: 2
+          cards:
+          - show_name: false
+            show_icon: true
+            type: button
+            entity: scene.5_minutter_til_mad
+            name: 5 minutter til mad
+            tap_action:
+              action: call-service
+              service: script.5_minuter_tilmad
+              service_data: {}
+              target: {}
+            icon: mdi:food-drumstick-off
+          - show_name: false
+            show_icon: true
+            type: button
+            entity: scene.alarm_rod
+            name: Der er mad
+            tap_action:
+              action: call-service
+              service: script.der_er_mad_test_mp3
+              service_data: {}
+              target: {}
+            icon: mdi:food-drumstick-outline
+          - type: button
+            entity: scene.normal_lys_i_drengevaerelse_version_2
+            tap_action:
+              action: call-service
+              service: scene.turn_on
+              service_data: {}
+              target:
+                entity_id:
+                - scene.alarm_rod
+                - scene.normal_lys_i_drengevaerelse
+            show_name: false
+            icon: mdi:ceiling-light
+            name: "Normalt lys i drengev\xE6relse"
+            show_state: false
+          - type: button
+            tap_action:
+              action: call-service
+              service: scene.turn_on
+              service_data: {}
+              target:
+                entity_id: scene.daempet_lys_i_hall
+            show_name: false
+            entity: scene.daempet_lys_i_hall
+        - type: button
+          tap_action:
+            action: more-info
+          icon: mdi:bell-outline
+          show_state: false
+          name: Alarm
+          entity: alarm_control_panel.alarmo
+        - type: grid
+          columns: 2
+          cards:
+          - type: button
+            tap_action:
+              action: toggle
+            show_name: false
+            icon: mdi:home-outline
+          - type: button
+            tap_action:
+              action: toggle
+            show_name: false
+            icon: mdi:home-export-outline
+          - type: button
+            tap_action:
+              action: toggle
+            show_name: false
+            icon: mdi:weather-sunny
+          - type: button
+            tap_action:
+              action: toggle
+            show_name: false
+            icon: mdi:weather-night
+      - type: weather-forecast
+        entity: weather.hasselhaven
+        show_forecast: false
+      - type: grid
+        cards:
+        - show_name: true
+          show_icon: true
+          type: button
+          tap_action:
+            action: navigate
+            navigation_path: stuen
+          entity: light.rund_lampe
+          icon: mdi:sofa-outline
+          hold_action:
+            action: toggle
+          name: Stuen
+        - show_name: true
+          show_icon: true
+          type: button
+          tap_action:
+            action: navigate
+            navigation_path: hall
+          entity: scene.normal_lys_i_hall
+          icon: mdi:mirror
+          hold_action:
+            action: toggle
+          name: Hall
+        - type: button
+          tap_action:
+            action: navigate
+            navigation_path: bryggers
+          entity: light.rund_lampe
+          name: Bryggers
+          hold_action:
+            action: toggle
+          icon: phu:rooms-hallway
+        - show_name: true
+          show_icon: true
+          type: button
+          tap_action:
+            action: navigate
+            navigation_path: jonatans_vaerelse
+          entity: light.rund_lampe
+          icon: hue:room-games
+          name: "Jonatans v\xE6relse"
+          hold_action:
+            action: toggle
+        - type: button
+          tap_action:
+            action: navigate
+            navigation_path: kokken
+          entity: light.rund_lampe
+          icon: phu:rooms-dining
+          name: "K\xF8kken"
+          hold_action:
+            action: toggle
+        - show_name: true
+          show_icon: true
+          type: button
+          tap_action:
+            action: navigate
+            navigation_path: sovevaerelse
+          entity: light.hue_aurelle_panel_sovevaerelse
+          hold_action:
+            action: toggle
+          icon: mdi:bed-king
+          name: "Sovelv\xE6relse"
+        - show_name: true
+          show_icon: true
+          type: button
+          tap_action:
+            action: navigate
+            navigation_path: indkorsel
+          entity: light.lys_i_indkorsel
+          icon: hue:room-carport
+          hold_action:
+            action: toggle
+          name: "Indk\xF8rsels"
+        - show_name: true
+          show_icon: true
+          type: button
+          tap_action:
+            action: navigate
+            navigation_path: kontor
+          entity: light.rund_lampe
+          icon: mdi:chair-rolling
+          hold_action:
+            action: toggle
+          name: Kontor
+        - show_name: true
+          show_icon: true
+          type: button
+          tap_action:
+            action: navigate
+            navigation_path: terrasse
+          icon: phu:rooms-terrace
+          hold_action:
+            action: toggle
+          name: Terrasse
+          entity: switch.ikea_inspelning_smart_plug_terrrasse_lyskaede
+        - type: button
+          tap_action:
+            action: navigate
+            navigation_path: badevarelse
+          entity: light.hue_aurelle_panel_badevaerelse
+          icon: phu:rooms-bathroom
+          hold_action:
+            action: toggle
+          name: "Badev\xE6relse"
+        - type: button
+          tap_action:
+            action: navigate
+            navigation_path: hoveddor
+          entity: light.hue_aurelle_panel_entre
+          icon: mdi:door
+          hold_action:
+            action: toggle
+          name: "Hovedd\xF8r / Entre"
+        - type: button
+          tap_action:
+            action: navigate
+            navigation_path: varksted
+          icon: mdi:home-floor-g
+          hold_action:
+            action: toggle
+          name: "V\xE6rksted"
+        - type: button
+          tap_action:
+            action: navigate
+            navigation_path: loft
+          icon: mdi:home-roof
+          hold_action:
+            action: toggle
+          name: Loft
+        - type: button
+          tap_action:
+            action: navigate
+            navigation_path: gaest-toilet
+          icon: phu:rooms-toilet
+          hold_action:
+            action: toggle
+          name: "G\xE6ste toilet"
+        - type: button
+          tap_action:
+            action: navigate
+            navigation_path: matias_vaerelse
+          icon: mdi:bunk-bed-outline
+          hold_action:
+            action: toggle
+          name: "Matias v\xE6relse"
+    - title: Stuen
+      path: stuen
+      icon: mdi:sofa-outline
+      badges: []
+      cards:
+      - type: markdown
+        content: '## Stuen'
+      - type: grid
+        columns: 2
+        square: false
+        cards:
+        - type: entity
+          entity: sensor.sonoff_snzb_02d_weather_sensor_stuen_temperature
+          name: Temperatur
+          state_color: false
+        - type: entity
+          entity: sensor.sonoff_snzb_02d_weather_sensor_stuen_humidity
+          name: Luftfugtighed
+      - type: vertical-stack
+        cards:
+        - entities:
+          - type: custom:hui-element
+            card_type: horizontal-stack
+            cards:
+            - entity: light.driver_montanareol
+              name: Montana
+              icon: hue:recessed-ceiling
+              template: light_button
+              type: custom:button-card
+            - entity: light.kina_lampe
+              template: light_button
+              type: custom:button-card
+            - entity: light.hvid_lampe
+              template: light_button
+              type: custom:button-card
+            - entity: light.rund_lampe
+              template: light_button
+              type: custom:button-card
+            - entity: light.hue_filament_bulb_1
+              template: light_button
+              type: custom:button-card
+          show_header_toggle: false
+          title: Lys i stuen
+          type: entities
+        - type: entities
+          entities:
+          - type: custom:slider-entity-row
+            entity: light.driver_montanareol
+            name: Montana
+          - type: custom:slider-entity-row
+            entity: light.kina_lampe
+          - type: custom:slider-entity-row
+            entity: light.hvid_lampe
+          - type: custom:slider-entity-row
+            entity: light.rund_lampe
+          - type: custom:slider-entity-row
+            entity: light.hue_filament_bulb_1
+      - type: markdown
+        content: '## Temperatur i stuen'
+      - square: false
+        columns: 1
+        type: grid
+        cards:
+        - type: markdown
+          content: '## Mediacenter'
+        - type: media-control
+          entity: media_player.apple_tv_stuen
+        - type: entities
+          entities:
+          - entity: switch.sonos_stuen
+            name: "T\xE6nd/sluk Sonos i Stuen"
+      - type: vertical-stack
+        cards:
+        - type: button
+          tap_action:
+            action: navigate
+            navigation_path: overview
+          entity: null
+          show_icon: false
+          name: LED bloklys
+        - type: horizontal-stack
+          cards:
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: green
+              entity: script.stuen_led_bloklys_on
+            icon: mdi:power
+            name: 'On'
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_on
+          - type: button
+            tap_action:
+              action: none
+            show_icon: true
+            show_name: false
+            icon: mdi:sony
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: red
+              entity: script.stuen_led_bloklys_off
+            icon: mdi:power
+            name: 'Off'
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_off
+        - type: horizontal-stack
+          cards:
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: null
+              entity: script.stuen_led_bloklys_2h
+            icon: mdi:candle
+            name: 2 timer
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_2h
+          - type: button
+            tap_action:
+              action: none
+            show_icon: true
+            show_name: false
+            icon: mdi:sony
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: null
+              entity: script.stuen_led_bloklys_4h
+            icon: mdi:candle
+            name: 4 timer
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_4h
+        - type: horizontal-stack
+          cards:
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: null
+              entity: script.stuen_led_bloklys_6h
+            icon: mdi:candle
+            name: 6 timer
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_6h
+          - type: button
+            tap_action:
+              action: none
+            show_icon: true
+            show_name: false
+            icon: mdi:sony
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: null
+              entity: script.stuen_led_bloklys_8h
+            icon: mdi:candle
+            name: 8 timer
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_8h
+        - type: horizontal-stack
+          cards:
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: null
+              entity: script.stuen_led_bloklys_candle_mode
+            icon: mdi:candle
+            name: Candle
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_candle_mode
+          - type: button
+            tap_action:
+              action: none
+            show_icon: true
+            show_name: true
+            name: Mode
+            icon: null
+            icon_height: 50px
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: null
+              entity: script.stuen_led_bloklys_light_mode
+            icon: mdi:candle
+            name: Lys
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_light_mode
+        - type: horizontal-stack
+          cards:
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: null
+              entity: script.stuen_led_bloklys_dim_minus
+            icon: mdi:minus
+            name: Lysstyrke
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_dim_minus
+          - type: button
+            tap_action:
+              action: none
+            show_icon: true
+            show_name: true
+            name: DIM
+            icon: mdi:gauge
+            icon_height: 50px
+          - type: custom:button-card
+            styles:
+              icon:
+              - color: null
+              entity: script.stuen_led_bloklys_dim_plus
+            icon: mdi:plus
+            name: Lysstyrke
+            show_name: true
+            icon_height: 50px
+            tap_action:
+              action: call-service
+              service: script.stuen_led_bloklys_dim_plus
+      - type: entities
+        entities:
+        - entity: binary_sensor.smoke_detector_stuen_smoke_detected
+        - entity: binary_sensor.motions_sensor_stuen_occupancy
+          name: Motions detection
+        - entity: binary_sensor.dor_sensor_stuen_contact
+        - entity: sensor.motions_sensor_stuen_illuminance
+        - entity: switch.sonos_stuen
+          icon: mdi:speaker-multiple
+        - entity: input_datetime.taend_lys_kl_om_aften
+          name: "T\xE6nd lyset i stuen n\xE5r vi ikke er hjemme"
+        - entity: input_datetime.sluk_lys_kl_om_natten
+          name: "Sluk lyset i stuen n\xE5r vi ikke er hjemme"
+        - entity: binary_sensor.motions_sensor_stuen_occupancy
+        title: Diverse udstyr
+      - type: entities
+        entities:
+        - entity: media_player.stue_arc
+          name: Volume
+        - entity: number.unnamed_room_audio_delay
+          name: Audio delay
+        - entity: number.stue_arc_balance
+          name: Balance
+        - entity: number.unnamed_room_bass
+          name: Bass
+        - entity: switch.unnamed_room_crossfade
+          name: Crossfade
+        - entity: switch.unnamed_room_loudness
+          name: Loudness
+        - entity: number.unnamed_room_music_surround_level
+          name: Music surround level
+        - entity: switch.unnamed_room_night_sound
+          name: Night sound
+        - entity: switch.unnamed_room_speech_enhancement
+          name: Speech enhancement
+        - entity: switch.unnamed_room_surround_enabled
+          name: Surround enabled
+        - entity: number.unnamed_room_surround_level
+          name: Surround level
+        - entity: switch.unnamed_room_surround_music_full_volume
+          name: Surround music full volume
+        - entity: number.unnamed_room_treble
+          name: Treble
+        title: Stue Arc
+      - type: entities
+        entities:
+        - entity: sensor.ikea_vindstyrka_humidity
+          name: Luftfugtighed
+        - entity: sensor.ikea_vindstyrka_pm25
+          name: PM2,5
+        - entity: sensor.ikea_vindstyrka_temperature
+          name: Temperatur
+        - entity: sensor.ikea_vindstyrka_voc_index
+          name: VOC index
+        title: IKEA VINDSTYRKA
+      - type: thermostat
+        entity: climate.termostat_stuen
+        visibility:
+        - condition: state
+          entity: input_boolean.fyringssaeson
+          state: 'on'
+      - type: gauge
+        entity: sensor.ikea_vindstyrka_voc_index
+        needle: true
+        max: 500
+        name: VOC index - Organisk forbindelse
+        segments:
+        - from: 0
+          color: green
+        - from: 150
+          color: yellow
+        - from: 250
+          color: orange
+        - from: 400
+          color: red
+      - type: gauge
+        entity: sensor.ikea_vindstyrka_pm25
+        needle: true
+        max: 45
+        name: PM2.5 - Luftforurening
+        segments:
+        - from: 0
+          color: green
+        - from: 10
+          color: yellow
+        - from: 15
+          color: orange
+        - from: 25
+          color: red
+        - from: 35
+          color: darkred
+    - title: "Sovev\xE6relse"
+      path: sovevaerelse
+      icon: hue:room-bedroom
+      badges: []
+      cards:
+      - alert_classes:
+        - motion
+        - moisture
+        sensor_classes:
+        - temperature
+        - humidity
+        display_type: picture
+        type: area
+        area: sovevaerelse
+        features_position: bottom
+        vertical: false
+      - type: vertical-stack
+        cards:
+        - type: markdown
+          content: "## Sovev\xE6relse"
+        - features:
+          - type: light-brightness
+          type: tile
+          name: Loftlampe
+          entity: light.hue_aurelle_panel_sovevaerelse
+          show_entity_picture: false
+          icon: phu:ceiling-aurelle
+        - features:
+          - type: light-brightness
+          type: tile
+          entity: light.kims_natlampe
+          show_entity_picture: false
+          icon: mdi:desk-lamp
+        - type: tile
+          entity: light.gittes_natlampe
+          icon: mdi:desk-lamp
+          show_entity_picture: false
+          vertical: false
+          features:
+          - type: light-brightness
+          features_position: bottom
+        - type: markdown
+          content: '### Diverse'
+        - type: entities
+          entities:
+          - entity: sensor.weather_sovevaerelse_temperature
+          - entity: sensor.weather_sovevaerelse_humidity
+          - entity: binary_sensor.vindue_sensor_sovevaerelse_contact
+          - entity: sensor.bt_temperatur_master_bedroom_temperature
+            name: "Bluetooth Temperaturm\xE5ler"
+      - type: media-control
+        entity: media_player.jbl
+      - type: entities
+        entities:
+        - entity: scene.sovevaerelse_klar
+        - entity: scene.sovevaerelse_koncentrer_dig
+        - entity: scene.sovevaerelse_slap_af
+        - entity: scene.sovevaerelse_daempet
+        - entity: scene.sovevaerelse_fa_ny_energi
+        - entity: scene.sovevaerelse_laes
+        - entity: scene.sovevaerelse_natlys
+        title: Scener til loftlys
+      - type: thermostat
+        entity: climate.termostat_sovevaerelse
+        name: "Sovev\xE6relse termostat"
+        visibility:
+        - condition: state
+          entity: input_boolean.fyringssaeson
+          state: 'on'
+    - title: "K\xF8kken"
+      path: kokken
+      icon: phu:rooms-dining
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - alert_classes:
+          - motion
+          - moisture
+          sensor_classes:
+          - temperature
+          - humidity
+          display_type: picture
+          features_position: bottom
+          type: area
+          area: kokken
+          color: ''
+          vertical: false
+        - entities:
+          - type: custom:hui-element
+            card_type: horizontal-stack
+            cards:
+            - entity: light.kokkenlys_over_vask
+              name: Lys vasken
+              icon: phu:ceiling-aurelle
+              template: light_button
+              type: custom:button-card
+            - entity: light.hue_amaze_pendant_1
+              template: light_button
+              name: Lys spisebord
+              icon: hue:amaze-alt
+              type: custom:button-card
+            - entity: light.driver_vitrineskab_ved_spisebord
+              name: Vitrineskab spiserbord
+              template: light_button
+              type: custom:button-card
+            - entity: light.driver_vitrineskab_ved_kogeo
+              name: Vitrineskab komfur
+              template: light_button
+              type: custom:button-card
+          show_header_toggle: false
+          title: "Lys i k\xF8kkenet"
+          type: entities
+        - type: entities
+          entities:
+          - type: custom:slider-entity-row
+            entity: light.kokkenlys_over_vask
+            name: Lys over vask
+          - type: custom:slider-entity-row
+            entity: light.hue_amaze_pendant_1
+            name: Lampe over bord
+          - type: custom:slider-entity-row
+            entity: light.driver_vitrineskab_ved_kogeo
+            name: "Lys i vitrineskab ved koge\xF8"
+          - type: custom:slider-entity-row
+            entity: light.driver_vitrineskab_ved_spisebord
+            name: Lys i vitrineskab ved bord
+          - entity: light.driver_overskab_ved_kogeo
+          - entity: light.driver_hjorneskab
+          - entity: sensor.dp_weather_kokken_temperature
+          - entity: sensor.dp_weather_kokken_humidity
+        - type: media-control
+          entity: media_player.apple_tv_kokken
+      - type: thermostat
+        entity: climate.termostat_kokken
+        name: "Radiator i k\xF8kken"
+        visibility:
+        - condition: state
+          entity: input_boolean.fyringssaeson
+          state: 'on'
+      - type: entity
+        entity: switch.symfonisk_kokken
+        name: "H\xF8jtaler"
+      - type: media-control
+        entity: media_player.apple_tv_kokken
+      - type: media-control
+        entity: media_player.kokken_hojtaler
+      - type: entities
+        entities:
+        - entity: number.kokken_hojtaler_balance
+          name: Balance
+        - entity: number.kokken_2_bass
+          name: Bass
+        - entity: switch.sonos_kokken_hojtaler_crossfade
+          name: Crossfade
+        - entity: switch.kokken_loudness
+          name: Loudness
+        - entity: number.kokken_2_treble
+          name: Treble
+        - entity: media_player.kokken_hojtaler
+        title: "K\xF8kken H\xF8jtaler"
+    - title: "Indk\xF8rsel"
+      path: indkorsel
+      icon: hue:room-carport
+      badges: []
+      cards:
+      - type: markdown
+        content: "## Indk\xF8rsel"
+      - type: vertical-stack
+        cards:
+        - entities:
+          - type: custom:hui-element
+            card_type: horizontal-stack
+            cards:
+            - entity: light.lys_i_indkorsel
+              icon: phu:ceiling-round
+              template: light_button
+              type: custom:button-card
+            - entity: light.hue_smart_plug_lyskaede
+              template: light_button
+              name: "Carport lysk\xE6de"
+              icon: mdi:garage-open-variant
+              type: custom:button-card
+            - entity: light.carport_lidl_smart_plug_hus_nr_20
+              template: light_button
+              type: custom:button-card
+              name: hus nummer
+              icon: mdi:numeric-2
+            - color_type: blank-card
+              type: custom:button-card
+          show_header_toggle: false
+          title: "Lys i indk\xF8rsel"
+          type: entities
+        - type: entities
+          entities:
+          - type: custom:slider-entity-row
+            entity: light.lys_i_indkorsel
+            icon: mdi:lightbulb-group-outline
+      - type: picture
+        tap_action:
+          action: none
+        image: https://mffvcqkaw2uttwo2741nezi2wfrce993.ui.nabu.casa/local/snapshot/snapshot_thecloud_ip_kamera_indkorsels.jpg?v=1
+        hold_action:
+          action: none
+      - square: false
+        columns: 1
+        type: grid
+        cards:
+        - type: markdown
+          content: "## Temperartur i indk\xF8rsel"
+        - type: entities
+          entities:
+          - entity: binary_sensor.hue_outdoor_sensor_indkoersel_bevaegelse
+            name: Motion detecte
+          - entity: sensor.hue_outdoor_sensor_indkoersel_temperatur
+            name: "Temperatur i indk\xF8rsel"
+          - entity: sensor.weather_carport_temperature
+          - entity: sensor.weather_carport_humidity
+          - entity: sensor.hue_outdoor_sensor_indkoersel_belysningsstyrke
+            name: Lys i Lux
+          - entity: input_boolean.manual_override_carport_lyskaede
+          - entity: light.hue_smart_plug_lyskaede
+          - entity: switch.lidl_smart_plug_hus_nr_20
+      - show_state: true
+        show_name: false
+        camera_view: auto
+        type: picture-entity
+        entity: camera.camera1_fluent
+    - title: Hall
+      path: hall
+      icon: mdi:mirror
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - type: markdown
+          content: '## Hall'
+        - features:
+          - type: light-brightness
+          type: tile
+          entity: light.bordlampe_i_hall
+          show_entity_picture: false
+          icon: mdi:lamp
+        - type: tile
+          entity: light.loftlys_hall
+          show_entity_picture: false
+          vertical: false
+          features:
+          - type: light-brightness
+          features_position: bottom
+        - entities:
+          - type: custom:hui-element
+            card_type: horizontal-stack
+            cards:
+            - entity: scene.normal_lys_i_hall
+              show_name: true
+              tap_action:
+                action: call-service
+                service: scene.turn_on
+                service_data: {}
+                target:
+                  entity_id: scene.normal_lys_i_hall
+              name: Normal
+              template: light_button
+              type: button
+            - entity: scene.daempet_lys_i_hall
+              show_name: true
+              tap_action:
+                action: call-service
+                service: scene.turn_on
+                service_data: {}
+                target:
+                  entity_id: scene.daempet_lys_i_hall
+              name: "D\xE6mpet"
+              template: light_button
+              type: button
+            - color_type: blank-card
+              type: custom:button-card
+            - entity: light.bordlampe_i_hall
+              template: light_button
+              icon: mdi:lamp
+              type: custom:button-card
+          show_header_toggle: false
+          title: Lys i Hall
+          type: entities
+        - type: entities
+          entities:
+          - type: custom:slider-entity-row
+            entity: light.bordlampe_i_hall
+            icon: mdi:lamp
+          - entity: sensor.bordlampe_i_hall_energy
+        - type: entities
+          entities:
+          - entity: binary_sensor.smoke_detector_hall_smoke
+            name: "R\xF8galarm"
+          - entity: binary_sensor.ikea_vallhorn_hall_occupancy
+            name: Motions detection
+          - entity: sensor.weather_hall_temperature
+          - entity: sensor.weather_hall_humidity
+          - entity: sensor.weather_hall_pressure
+          - entity: sensor.ikea_vallhorn_hall_illuminance
+          title: Diverse
+        - type: thermostat
+          entity: climate.termostat_hall
+          name: Termostat i Hall
+        - type: history-graph
+          entities:
+          - entity: sun.sun
+          - entity: sensor.temperatur_hall_temperature
+    - title: Kontor
+      path: kontor
+      icon: mdi:chair-rolling
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - type: markdown
+          content: '## Kontor'
+        - type: tile
+          entity: light.driver_kontor
+          name: Bordlys
+          icon: phu:dome-light
+          show_entity_picture: false
+          vertical: false
+          features:
+          - type: light-brightness
+          features_position: bottom
+        - type: markdown
+          content: '### Diverse'
+        - type: entities
+          entities:
+          - entity: sensor.weather_kontor_temperature
+          - entity: sensor.weather_kontor_humidity
+      - type: thermostat
+        entity: climate.termostat_kontor
+        visibility:
+        - condition: state
+          entity: input_boolean.fyringssaeson
+          state: 'on'
+    - title: Bryggers
+      path: bryggers
+      icon: phu:rooms-hallway
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - alert_classes:
+          - motion
+          - moisture
+          sensor_classes:
+          - temperature
+          - humidity
+          display_type: picture
+          features_position: bottom
+          type: area
+          area: bryggers
+          color: ''
+          vertical: false
+        - features:
+          - type: light-brightness
+          type: tile
+          name: Loftlampe
+          entity: light.hue_aurelle_panel_bryggers
+          show_entity_picture: false
+          icon: phu:ceiling-aurelle
+          vertical: false
+          features_position: bottom
+        - type: tile
+          entity: light.ledvance_led_strips
+        - features:
+          - type: light-brightness
+          type: tile
+          entity: light.ikea_driver_vask_i_bryggers
+          show_entity_picture: false
+          vertical: false
+          features_position: bottom
+        - type: entities
+          entities:
+          - entity: binary_sensor.smoke_detector_bryggers_smoke_detected
+          - entity: binary_sensor.sonoff_dor_sensor_bryggers_contact
+            name: "D\xF8r sensor"
+          - entity: input_datetime.sluk_lyset_i_bryggers_kl
+          - entity: binary_sensor.aqara_p1_motion_sensor_bryggers_occupancy
+            name: Motion sensor
+          - entity: switch.tuya_smart_plug_1_socket_1
+          - entity: sensor.weather_bryggers_temperature
+          - entity: sensor.weather_bryggers_humidity
+          title: Diverse
+    - theme: Backend-selected
+      title: "Jonatans v\xE6relse"
+      path: jonatans_vaerelse
+      icon: hue:room-games
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - alert_classes:
+          - motion
+          - moisture
+          sensor_classes:
+          - temperature
+          - humidity
+          display_type: picture
+          type: area
+          area: drengevaerelse
+          features_position: bottom
+          color: ''
+          vertical: false
+        - features:
+          - type: light-brightness
+          type: tile
+          entity: light.loftlampe_jonatans_vaerelse
+          show_entity_picture: false
+          icon: mdi:globe-light
+          features_position: bottom
+          vertical: false
+        - type: entities
+          entities:
+          - entity: binary_sensor.vindue_sensor_jonatans_vaerelse_contact
+          - entity: sensor.weather_jonatans_vaerelse_temperature
+          - entity: sensor.weather_jonatans_vaerelse_humidity
+          - entity: sensor.bt_temperatur_jonatans_varelse_temperature
+            name: BT Display Temperatur
+        - entities:
+          - type: custom:hui-element
+            card_type: horizontal-stack
+            cards:
+            - show_name: true
+              show_icon: true
+              type: button
+              tap_action:
+                action: toggle
+              entity: scene.normal_lys_i_drengevaerelse_version_2
+              name: Normal lys
+              icon: mdi:ceiling-light
+              show_state: false
+            - type: button
+              tap_action:
+                action: toggle
+              entity: scene.5_minutter_til_mad
+              show_name: true
+              icon: mdi:food-drumstick-off
+              name: 5 min
+            - type: button
+              tap_action:
+                action: toggle
+              entity: scene.alarm_rod
+              show_name: true
+            - type: button
+              tap_action:
+                action: toggle
+              entity: media_player.nest_mini_drengevaerelse
+              show_name: false
+          title: Lys
+          type: entities
+      - type: thermostat
+        entity: climate.termostat_jonatans_vaerelse
+        visibility:
+        - condition: state
+          entity: input_boolean.fyringssaeson
+          state: 'on'
+    - title: "Badev\xE6relse"
+      path: badevarelse
+      icon: phu:rooms-bathroom
+      badges: []
+      cards:
+      - type: markdown
+        content: "## Badev\xE6relse"
+      - type: entities
+        entities:
+        - entity: light.hue_aurelle_panel_badevaerelse
+          name: Loftlys
+        - entity: binary_sensor.vindue_sensor_badevaerelse_contact
+        - entity: sensor.weather_badevaerelse_temperature
+        - entity: sensor.weather_badevaerelse_humidity
+      - type: grid
+        columns: 3
+        square: false
+        cards:
+        - type: entity
+          entity: binary_sensor.vindue_sensor_badevaerelse_contact
+        - type: entity
+          entity: sensor.weather_badevaerelse_temperature
+        - type: entity
+          entity: sensor.weather_badevaerelse_humidity
+          icon: mdi:door
+      - type: thermostat
+        entity: climate.termostat_badevaerelse
+        visibility:
+        - condition: state
+          entity: input_boolean.fyringssaeson
+          state: 'on'
+    - title: "G\xE6ste toilet"
+      path: gaest-toilet
+      icon: phu:rooms-toilet
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - type: markdown
+          content: P.t. ingen automatiseringer
+          title: Toilet
+    - title: "Hovedd\xF8r"
+      path: hoveddor
+      icon: mdi:door
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - type: markdown
+          content: '## Entre'
+        - type: light
+          entity: light.hue_aurelle_panel_entre
+          name: Entre lampe
+        - type: entities
+          entities:
+          - entity: binary_sensor.dor_sensor_entre_contact
+          - entity: sensor.weather_entre_temperature
+          - entity: sensor.weather_entre_humidity
+          - entity: binary_sensor.motion_sensor_entre_occupancy
+          - entity: sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature
+          - entity: sensor.sonoff_snzb_02d_weather_sensor_vaerksted_humidity
+      - type: vertical-stack
+        cards:
+        - type: markdown
+          content: "## Hovedd\xF8ren"
+        - type: entities
+          entities:
+          - entity: light.hue_outdoor_hoveddor
+            icon: phu:ceiling-round
+          - entity: binary_sensor.hue_outdoor_motion_sensor_hovedindgang_bevaegelse
+          - entity: sensor.sonoff_weather_hoveddor_temperature
+          - entity: sensor.hue_outdoor_motion_sensor_hovedindgang_temperatur
+            name: Temperatur ved motion sensor
+          - entity: sensor.sonoff_weather_hoveddor_humidity
+      - type: vertical-stack
+        cards:
+        - type: markdown
+          content: "## Hovedd\xF8r"
+        - type: light
+          entity: light.hue_outdoor_hoveddor
+          name: "Hovedd\xF8rs lampe"
+          icon: hue:ceiling-round
+        - show_state: true
+          show_name: false
+          camera_view: auto
+          type: picture-entity
+          entity: camera.ip_kamera_hoveddor
+      - type: thermostat
+        entity: climate.termostat_entre
+        visibility:
+        - condition: state
+          entity: input_boolean.fyringssaeson
+          state: 'on'
+    - title: "Matias sovev\xE6relse"
+      path: matias_vaerelse
+      icon: mdi:bed
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - alert_classes:
+          - motion
+          - moisture
+          sensor_classes:
+          - temperature
+          - humidity
+          display_type: picture
+          type: area
+          area: drengenes_sovevaerelse
+          features_position: bottom
+          color: ''
+          vertical: false
+        - type: entities
+          entities:
+          - entity: binary_sensor.vindue_sensor_matias_vaerelse_contact
+          - entity: sensor.weather_matias_vaerelse_temperature
+          - entity: sensor.weather_matias_vaerelse_humidity
+          - entity: light.papirlampe_matias_vaerelse
+      - type: thermostat
+        entity: climate.termostat_matias_vaerelse
+        visibility:
+        - condition: state
+          entity: input_boolean.fyringssaeson
+          state: 'on'
+    - title: Loft
+      path: loft
+      icon: mdi:home-roof
+      badges: []
+      cards:
+      - type: entities
+        entities:
+        - entity: sensor.weather_loft_temperature
+        - entity: sensor.weather_loft_humidity
+        title: "Temperatur p\xE5 loftet"
+    - title: "V\xE6rksted"
+      path: varksted
+      icon: mdi:home-floor-g
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - alert_classes:
+          - motion
+          - moisture
+          sensor_classes:
+          - temperature
+          - humidity
+          display_type: picture
+          type: area
+          area: vaerksted
+          features_position: bottom
+          color: ''
+          vertical: false
+        - type: entities
+          entities:
+          - entity: sensor.sonoff_snzb_02d_weather_sensor_vaerksted_temperature
+            name: "Sonoff Temperatur i v\xE6rksted"
+          - entity: sensor.sonoff_snzb_02d_weather_sensor_vaerksted_humidity
+            name: "Sonoff Luftfigtighed i v\xE6rksted"
+          - entity: binary_sensor.dor_sensor_vaerksted_contact
+          - entity: binary_sensor.vaerkstedsdor
+          - entity: binary_sensor.motion_sensor_vaerksted_occupancy
+          - entity: binary_sensor.smoke_detector_vaerksted_smoke
+          - entity: sensor.shelly_plug_7_power
+          state_color: true
+        - type: history-graph
+          entities:
+          - entity: climate.el_radiator_i_varksted
+            name: Orginal radiator sensor
+          hours_to_show: 24
+          refresh_interval: 0
+        - type: history-graph
+          entities:
+          - entity: climate.vaerksted_termostat
+            name: Ny radiator sensor
+          hours_to_show: 24
+          refresh_interval: 0
+      - type: tile
+        entity: switch.lvd_smart_plug_bambu_p1s
+        features_position: bottom
+        vertical: false
+      - type: tile
+        entity: switch.lvd_smart_plug_bambu_h2d
+        vertical: false
+        features_position: bottom
+      - type: tile
+        entity: climate.el_radiator_i_varksted
+        name: Fysisk radiator
+      - type: thermostat
+        entity: climate.el_radiator_i_varksted
+        name: El radiator original
+        features:
+        - type: climate-hvac-modes
+          hvac_modes:
+          - heat
+          - 'off'
+        visibility:
+        - condition: state
+          entity: input_boolean.fyringssaeson
+          state: 'on'
+      - type: vertical-stack
+        cards:
+        - type: custom:mushroom-title-card
+          title: "V\xE6rksted \u2013 Varme"
+        - type: custom:mushroom-climate-card
+          entity: climate.vaerksted_termostat
+          name: "V\xE6rksted termostat"
+          show_temperature_control: true
+          collapsible_controls: true
+        - type: custom:mushroom-entity-card
+          entity: input_boolean.vaerksted_boost
+          name: Boost (2 timer)
+          icon: mdi:fire
+          tap_action:
+            action: toggle
+          hold_action:
+            action: more-info
+        - type: custom:mushroom-entity-card
+          entity: timer.vaerksted_boost_timer
+          name: Tid tilbage
+          icon: mdi:timer-outline
+          tap_action:
+            action: more-info
+        - type: custom:mushroom-number-card
+          entity: input_number.vaerksted_temp_boost
+          name: Boost temperatur
+          icon: mdi:thermometer
+          display_mode: slider
+        - type: custom:mushroom-number-card
+          entity: input_number.vaerksted_temp_normal
+          name: Normal temperatur
+          icon: mdi:thermometer
+          display_mode: slider
+        - type: custom:mushroom-number-card
+          entity: input_number.vaerksted_temp_nat
+          name: Nat temperatur
+          icon: mdi:weather-night
+          display_mode: slider
+      - type: thermostat
+        entity: climate.vaerksted_termostat
+        name: El radiator ny hjemmelavet
+        features:
+        - type: climate-hvac-modes
+          hvac_modes:
+          - heat
+          - 'off'
+      - type: logbook
+        hours_to_show: 24
+        title: Logbog for ny radiator
+        target:
+          entity_id:
+          - automation.vaerksted_boost_off_timer_slut
+          - automation.vaerksted_boost_on
+          - automation.vaerksted_efter_pris_pause_20_00
+          - automation.vaerksted_failsafe_frost_12degc
+          - automation.vaerksted_failsafe_overtemp_22degc
+          - automation.vaerksted_failsafe_sensor_frosset
+          - automation.vaerksted_failsafe_varme_uden_temperaturstigning_valgfri
+          - automation.vaerksted_failsafe_watchdog_off_koldt
+          - automation.vaerksted_pris_pause_17_20
+      - type: entities
+        entities:
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_absolut_luftfugtighed
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_dugpunkt
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_entalpi_for_fugtig_luft
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_frostpunkt
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_humidex
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_humidex_opfattelse
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_opfattelse_af_dugpunkt
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_opfattelse_af_relativ_belastning
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_risiko_for_frost
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_summer_scharlau_perception
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_summer_simmer_index
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_summer_simmer_perception
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_thoms_discomfort_perception
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_varmeindeks
+          name:
+            type: entity
+        - entity: sensor.vaerksted_thermal_comfort_vaerksted_winter_scharlau_perception
+          name:
+            type: entity
+        - entity: sensor.vaerksted_fugtforskel_inde_ude
+        - entity: input_datetime.vaerksted_fugt_hoej_siden
+        title: "Thermal Comfort V\xE6rksted"
+    - title: Terrasse
+      path: terrasse
+      icon: phu:rooms-terrace
+      badges: []
+      cards:
+      - type: vertical-stack
+        cards:
+        - type: markdown
+          content: '# Terrasse'
+        - type: tile
+          entity: light.terrasse_ikea_inspelning_smart_plug_terrrasse_lyskaede
+          name: "Lysk\xE6de p\xE5 terrassen"
+          show_entity_picture: false
+          icon: phu:light-string
+          features_position: bottom
+          vertical: false
+        - type: tile
+          entity: light.terrasse_ikea_tretakt_terrasse
+          name: "Spot p\xE5 terrassen"
+          icon: hue:wall-spot
+          show_entity_picture: false
+          vertical: false
+          features_position: bottom
+        - type: entities
+          entities:
+          - entity: binary_sensor.hue_outdoor_sensor_terrasse_bevaegelse
+            name: "Bev\xE6gelse"
+          - entity: sensor.hue_outdoor_sensor_terrasse_temperatur
+            name: Temperatur
+          - entity: sensor.hue_outdoor_sensor_terrasse_belysningsstyrke
+            name: Lys (LUX)
+          - entity: input_boolean.hold_lyset_tand_pa_terrasse
+          title: Diverse
+      - show_name: true
+        show_icon: true
+        type: button
+        show_state: true
+        icon_height: 50px
+        tap_action:
+          action: call-service
+          service: automation.trigger
+          target:
+            entity_id: automation.pause_light_lys_pa_terrassen
+          service_data: {}
+        name: Sluk motions sensor i 8 timer
+        icon: mdi:motion-sensor-off
+        entity: automation.taend_lyskaede_pa_terrassen
+kind: dashboard_settings

@@ -6,15 +6,16 @@
 
 from ..global_variables import GlobalVariables as Gb
 from ..const            import (DOMAIN,
-                                RED_ALERT, EVLOG_ALERT, EVLOG_ERROR, CRLF_DOT, EVLOG_ATTENTION,
+                                EVLOG_ALERT, EVLOG_ERROR, EVLOG_ATTENTION,
                                 CMD_RESET_PYICLOUD_SESSION,
-                                LOCATION, NEXT_UPDATE_TIME, NEXT_UPDATE, INTERVAL,
-                                CONF_DEVICENAME, CONF_ZONE, CONF_COMMAND, CONF_LOG_LEVEL,
-                                ICLOUD_LOST_MODE_CAPABLE,
-                                )
+                                LOCATION, NEXT_UPDATE_TIME,
+                                ICLOUD_LOST_MODE_CAPABLE, )
+from ..const_config     import (NEXT_UPDATE, INTERVAL, CONF_DEVICENAME, CONF_ZONE, CONF_COMMAND,
+                                CONF_LOG_LEVEL, )
+from ..const_char       import (RED_ALERT, CRLF_DOT, )
 
 from ..utils.utils      import (instr, )
-from ..utils.messaging  import (post_event, post_alert, post_error_msg, post_monitor_msg,
+from ..utils.messaging  import (post_event, post_alert, post_error_msg,
                                 post_greenbar_msg, clear_greenbar_msg,
                                 more_info, write_config_file_to_ic3log,
                                 log_info_msg, log_debug_msg, log_exception,
@@ -25,6 +26,7 @@ from ..utils.time_util  import (secs_to_time, time_str_to_secs, datetime_now, se
 from ..mobile_app        import mobapp_interface
 from ..startup           import config_file
 from ..startup           import start_ic3
+from ..support           import test_controls as TEST
 from ..tracking          import determine_interval as det_interval
 
 #--------------------------------------------------------------------
@@ -53,8 +55,8 @@ CMD_DISPLAY_MESSAGE_ALERT  = 'message_alert'
 CMD_LOCATE                 = 'locate'
 
 REFRESH_EVLOG_FNAME             = 'Refresh Event Log'
-HIDE_TRACKING_MONITORS_FNAME    = 'Hide Tracking Monitors'
-SHOW_TRACKING_MONITORS_FNAME    = 'Show Tracking Monitors'
+HIDE_RAWDATA_TRAFFIC_FNAME      = 'Hide Apple Device RawData Traffic'
+SHOW_RAWDATA_TRAFFIC_FNAME      = 'Show Apple Device RawData Traffic'
 
 
 GLOBAL_ACTIONS =  [CMD_EXPORT_EVENT_LOG,
@@ -77,9 +79,10 @@ DEVICE_ACTIONS =  [CMD_REQUEST_LOCATION,
 
 NO_EVLOG_ACTION_POST_EVENT = [
                     'Show Startup Log, Errors & Alerts',
+                    'Show Startup Log, Errors and Alerts',      # EvLog card action text
                     REFRESH_EVLOG_FNAME,
-                    HIDE_TRACKING_MONITORS_FNAME,
-                    SHOW_TRACKING_MONITORS_FNAME,
+                    HIDE_RAWDATA_TRAFFIC_FNAME,
+                    SHOW_RAWDATA_TRAFFIC_FNAME,
                     CMD_DISPLAY_STARTUP_EVENTS,
                     'event_log_version',
                     'Event Log Version']
@@ -118,7 +121,7 @@ def process_update_service_request(call):
 
     action_fname = call.data.get('action_fname', action)
     if action_fname.startswith('• '):
-        action_fname = action_fname[1:]
+        action_fname = action_fname[2:]
 
     action       = action.lower()
     devicename   = call.data.get(CONF_DEVICENAME)
@@ -131,6 +134,7 @@ def process_restart_icloud3_service_request(call):
     """ icloud3.restart service call request  """
 
     Gb.InternetError.reset_internet_error(reset_test_control_flags=True)
+    _handle_global_action(CMD_RESTART, None)
 
 #--------------------------------------------------------------------
 def process_find_iphone_alert_service_request(call):
@@ -164,9 +168,9 @@ def process_lost_device_alert_service_request(call):
             result_msg = (  f"Required field missing, device_name-{devicename}, "
                             f"number-{number}, message-{message}")
 
-        elif (Device.AADevData_icloud
-                and Device.AADevData_icloud.device_data
-                and Device.AADevData_icloud.device_data.get(ICLOUD_LOST_MODE_CAPABLE, False)):
+        elif (Device.AADev_icloud
+                and Device.AADev_icloud.device_data
+                and Device.AADev_icloud.device_data.get(ICLOUD_LOST_MODE_CAPABLE, False)):
 
             lost_device_alert_service_handler(devicename, number, message)
 
@@ -231,12 +235,6 @@ def _post_device_event_msg(devicename, msg):
         post_event(devicename, msg)
     else:
         post_event(msg)
-
-def _post_device_monitor_msg(devicename, msg):
-    if devicename:
-        post_monitor_msg(devicename, msg)
-    else:
-        post_monitor_msg(msg)
 
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 #
@@ -304,11 +302,7 @@ def update_service_handler(action_entry=None, action_fname=None, devicename=None
     if (action == CMD_REFRESH_EVENT_LOG
             and Gb.EvLog.secs_since_refresh <= 2
             and Gb.EvLog.last_refresh_devicename == devicename):
-        _post_device_monitor_msg(devicename, f"Action Ignored > {action_fname}, Action-{action_entry}")
         return
-
-    if action_fname not in NO_EVLOG_ACTION_POST_EVENT:
-        _post_device_monitor_msg(devicename, f"Action Received > Action-{action_entry}")
 
     action_entry  = action_entry.replace('eventlog', 'monitor')
     action_entry  = action_entry.replace(':', '')
@@ -363,9 +357,9 @@ def update_service_handler(action_entry=None, action_fname=None, devicename=None
 
         elif action == CMD_LOCATE:
             # Trigger an Internet Error test
-            if Gb.test_internet_error_after_startup:
+            if TEST.INTERNET_ERROR_AFTER_STARTUP:
                 Gb.InternetError.reset_internet_error(reset_test_control_flags=True)
-                Gb.test_internet_error = True
+                TEST.INTERNET_ERROR = True
                 Gb.icloud_io_request_secs = time_now_secs() + 70
                 Device = Gb.Devices_by_devicename.get(Gb.EvLog.evlog_attrs['selected_dname'])
                 if Device:
@@ -413,11 +407,12 @@ def _handle_global_action(global_action, action_option):
     if global_action == CMD_RESTART:
         Gb.is_log_level_debug_restart         = Gb.is_log_level_debug
         Gb.is_log_level_rawdata_restart       = Gb.is_log_level_rawdata
-        Gb.was_icloud3_restart_requested   = True
-        Gb.restart_requested_by           = 'user'
+        Gb.was_icloud3_restart_requested      = True
+        Gb.restart_requested_by               = 'user'
         Gb.InternetError.reset_internet_error(reset_test_control_flags=True)
         post_greenbar_msg(f"Restarting {Gb.icloud3_version_msg}")
-        Gb.EvLog.display_user_message('iCloud3 is Restarting')
+        # Gb.EvLog.display_user_message('iCloud3 is Restarting')
+        post_event(f"{EVLOG_ALERT}iCloud3 {Gb.icloud3_version_msg} > Restart Requested")
 
         log_info_msg(f"\n{'-'*10} Opened by Event Log > Actions > Restart {'-'*10}")
         return
@@ -475,7 +470,7 @@ def _handle_global_action(global_action, action_option):
 #--------------------------------------------------------------------
 def handle_action_log_level(action_option, change_conf_log_level=True):
 
-    # Show/Hide Tracking Monitors
+    # Show/Hide Apple Device RawData Traffic
     if instr(action_option, 'monitor'):
         Gb.is_evlog_trk_monitors_displayed = not Gb.is_evlog_trk_monitors_displayed
         return
@@ -507,8 +502,9 @@ def handle_action_log_level(action_option, change_conf_log_level=True):
     log_level_fname = new_log_level.replace('-', ' ').title()
     post_event(f"Log Level Change > New Level: {log_level_fname}")
 
-def _on_off_text(condition):
-    return 'On' if condition else 'Off'
+# UNUSED (10/31/2026) - not called anywhere. Commented out, delete after v3.8.0
+# def _on_off_text(condition):
+#     return 'On' if condition else 'Off'
 
 #--------------------------------------------------------------------
 def _handle_action_device_location_mobapp(Device):
@@ -520,7 +516,7 @@ def _handle_action_device_location_mobapp(Device):
 
     if Device.is_mobapp_monitored:
         Device.mobapp_data_change_reason = f"Location Requested@{time_now()}"
-        mobapp_interface.request_location(Device, force_request=True)
+        mobapp_interface.request_location(Device, force_request=True, user_request=True)
 
 #--------------------------------------------------------------------
 def _handle_action_device_locate(Device, action_option):
@@ -607,7 +603,7 @@ def find_iphone_alert_service_handler(devicename):
     if Device.conf_icloud_device_id and Device.verified is False:
         alert_msg =(f"{EVLOG_ALERT}ALERT CAN NOT BE SENT - The iCloud device has been specified "
                     f"but it was not verified during startup and is not available."
-                    f"{more_info('icloud_dind_my_phone_alert_error')}")
+                    f"{more_info('icloud_find_my_phone_alert_error')}")
     else:
         alert_msg =("The iCloud iCloud Device was not specified or is not available. "
                     "The alert will be sent using the Mobile App")

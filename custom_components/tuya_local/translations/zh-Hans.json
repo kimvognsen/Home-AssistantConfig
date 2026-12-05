@@ -177,6 +177,7 @@
                             "chamber_low_temperature": "腔体温度过低",
                             "chamber_overheat": "腔体过热",
                             "communication_error": "通信错误",
+                            "door_open": "门打开",
                             "drain_blocked": "排水堵塞",
                             "evaporation_tray_low_temperature": "蒸发盘温度过低",
                             "evaporation_tray_overheat": "蒸发盘过热",
@@ -184,6 +185,8 @@
                             "firewall_sensor_fault": "防火墙传感器故障",
                             "gas_leak": "燃气泄漏",
                             "heating_fault": "加热故障",
+                            "high_temperature": "高温",
+                            "low_temperature": "低温",
                             "no_water": "缺水",
                             "ok": "正常",
                             "overflow": "溢出",
@@ -354,6 +357,19 @@
                     }
                 }
             },
+            "fireplace": {
+                "name": "壁炉",
+                "state_attributes": {
+                    "preset_mode": {
+                        "state": {
+                            "low": "低",
+                            "medium": "中",
+                            "high": "高",
+                            "flame_only": "仅火焰"
+                        }
+                    }
+                }
+            },
             "heater": {
                 "name": "加热器",
                 "state_attributes": {
@@ -451,6 +467,7 @@
                             "medium": "中",
                             "high": "高",
                             "strong": "强劲",
+                            "fresh": "清新",
                             "displayoff": "关闭显示"
                         }
                     }
@@ -704,6 +721,13 @@
                     "slovak": "Slovenčina",
                     "thai": "ไทย",
                     "vietnamese": "Tiếng Việt",
+                    "english_au": "English (Australia)",
+                    "english_ca": "English (Canada)",
+                    "english_in": "English (India)",
+                    "english_us": "English (United States)",
+                    "french_ca": "Français (Canada)",
+                    "hindi": "हिंदी",
+                    "spanish_us": "Español (Estados Unidos)",
                     "off": "关闭"
                 }
             },
@@ -724,7 +748,11 @@
                     "custom": "自定义",
                     "mode_1": "模式1",
                     "mode_2": "模式2",
-                    "mode_3": "模式3"
+                    "mode_3": "模式3",
+                    "door": "门",
+                    "24h": "24小时",
+                    "30m": "30分钟",
+                    "1m": "1分钟"
                 }
             },
             "mopping": {

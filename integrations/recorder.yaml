@@ -1,21 +1,25 @@
 ---
-# The recorder component is storing details in a database which
-# then are handled by the history component.
+# ============================================================
+# Home Assistant – Recorder V2.0
+# Database: MariaDB
+# Opdateret: 05-12-2026
 #
+# Dokumentation:
 # https://www.home-assistant.io/integrations/recorder/
-#
-# 
+# ============================================================
+
 recorder:
   db_url: !secret maridb_url
 
-  # Hvor længe almindelig historik gemmes
+  # Database og historik
   purge_keep_days: 30
   auto_purge: true
-
-  # Hvor tit HA skriver til databasen (sekunder)
   commit_interval: 30
 
-  # 1) Det vi gemme gemme
+  # ==========================================================
+  # INCLUDE – Domæner og specifikke entities
+  # ==========================================================
+
   include:
     domains:
       - sensor
@@ -24,65 +28,115 @@ recorder:
       - light
       - switch
       - person
-      - energy
-      - automation        # valgfrit – kan fjernes hvis du ikke bruger automations-historik
+      - automation
       - device_tracker
-
-  # 2) Ting vi aldrig gider historik på
-  exclude:
-# Domains kan indsættes, hvis vi laver op på include exclude
-    #    domains:
-#      - updater
-#      - persistent_notification
-#      - camera
-#      - media_player      # Fylder typisk meget
-#      - timer
-#      - webrtc
-#      - calendar          
+      - input_boolean
+      - humidifier
+      - update
 
     entities:
-      # Hastigt opdaterende
+
+      # ------------------------------------------------------
+      # Synology DS918+ – TheCloud
+      # ------------------------------------------------------
+
+      # Network
+      - sensor.thecloud_upload_throughput
+      - sensor.thecloud_download_throughput
+
+      # Temperature
+      - sensor.thecloud_temperature
+      - sensor.thecloud_volume_1_average_disk_temp
+
+      # System Resources
+      - sensor.thecloud_memory_usage_real
+      - sensor.thecloud_cpu_utilization_total
+
+      # Storage
+      - sensor.thecloud_free_space
+      - sensor.thecloud_volume_1_used_space
+
+      # Disk temperature
+      - sensor.thecloud_drive_1_temperature
+      - sensor.thecloud_drive_2_temperature
+      - sensor.thecloud_drive_3_temperature
+      - sensor.thecloud_drive_4_temperature
+
+      # Disk status
+      - sensor.thecloud_drive_1_status
+      - sensor.thecloud_drive_2_status
+      - sensor.thecloud_drive_3_status
+      - sensor.thecloud_drive_4_status
+
+      # SMART status
+      - sensor.thecloud_drive_1_status_smart
+      - sensor.thecloud_drive_2_status_smart
+      - sensor.thecloud_drive_3_status_smart
+      - sensor.thecloud_drive_4_status_smart
+
+      # ------------------------------------------------------
+      # Synology DS410 – DiskStation
+      # ------------------------------------------------------
+
+      # Network
+      - sensor.diskstation_upload_throughput
+      - sensor.diskstation_download_throughput
+
+      # Temperature
+      - sensor.diskstation_temperature
+      - sensor.diskstation_average_disk_temperature
+
+      # System Resources
+      - sensor.diskstation_memory_usage_real
+      - sensor.diskstation_cpu_utilization_total
+
+      # Storage
+      - sensor.deskstation_free_space
+      - sensor.diskstation_volume_1_used_space
+
+      # Disk temperature
+      - sensor.diskstation_disk_1_temperature
+      - sensor.diskstation_disk_2_temperature
+      - sensor.diskstation_disk_3_temperature
+      - sensor.diskstation_disk_4_temperature
+
+      # Disk status
+      - sensor.diskstation_disk_1_status
+      - sensor.diskstation_disk_2_status
+      - sensor.diskstation_disk_3_status
+      - sensor.diskstation_disk_4_status
+
+      # SMART status
+      - sensor.diskstation_disk_1_status_smart
+      - sensor.diskstation_disk_2_status_smart
+      - sensor.diskstation_disk_3_status_smart
+      - sensor.diskstation_disk_4_status_smart
+
+      # ------------------------------------------------------
+      # Zigbee2MQTT – Infrastruktur
+      # ------------------------------------------------------
+
       - binary_sensor.zigbee2mqtt_bridge_connection_state
+
+  # ==========================================================
+  # EXCLUDE – Entities og mønstre
+  # ==========================================================
+
+  exclude:
+
+    entities:
+
+      # ------------------------------------------------------
+      # Home Assistant – Systemressourcer
+      # ------------------------------------------------------
+
       - sensor.processor_use_percent
       - sensor.memory_use_percent
 
-    entity_globs:
-      # Generelle støj-sensorer
-      - sensor.*_rssi
-      - sensor.*_signal
-      - sensor.*_linkquality
-      - sensor.*_wifi*
-      - sensor.*_uptime
-      - binary_sensor.*_online
-      - binary_sensor.*_update_available
-      - sensor.*uv*       # diverse UV sensor
+      # ------------------------------------------------------
+      # Home Assistant – Entity count
+      # ------------------------------------------------------
 
-      # Shelly – vi vil have power/energy, men ikke alle diagnoser
-      - sensor.shelly*_rssi
-      - sensor.shelly*_wifi*
-      - sensor.shelly*_uptime
-      - sensor.shelly*_temperature
-      - sensor.shelly*_device_temperature
-      - sensor.shelly*_voltage
-      - sensor.shelly*_current
-      - sensor.tuya_*_voltage
-      - sensor.tuya_*_current
-      - sensor.ikea_inspelning*current
-      - sensor.ikea_inspelning*voltage
-
-      # Integrationer du har nævnt som “nice to have / støj”
-      - sensor.icloud3_*         # iCloud3 ekstra-sensorer
-      - sensor.bambu_*          # Bambu Lab
-      - sensor.h2d*             # Bambu LAb
-      - sensor.p1s*             # Bambu LAb
-      - sensor.openuv*          # OpenUV (bruges primært sommer)
-      - sensor.*_debug*         # generelt mønster, hvis noget hedder debug
-      - sensor.adguard*         # Adgarud
-      - sensor.*pollen*         # Pollen tal
-      - sensor.disk*            # diverse diske og mit NAS Diskstation
-      - sensor.thecloud*        # NAS TheCloud
-
-      # device sensor til at få overblik
       - sensor.automation_count
       - sensor.binary_sensor_count
       - sensor.camera_count
@@ -108,4 +162,86 @@ recorder:
       - sensor.count_timer
       - sensor.count_utility_meter
       - sensor.count_weather
+
+      # ------------------------------------------------------
+      # Vejr
+      # ------------------------------------------------------
+
       - sensor.vind_hastighed_m_s
+
+    entity_globs:
+
+      # ------------------------------------------------------
+      # Generelle diagnostiske sensorer
+      # ------------------------------------------------------
+
+      - sensor.*_rssi
+      - sensor.*_signal
+      - sensor.*_linkquality
+      - sensor.*_wifi*
+      - sensor.*_uptime
+      - sensor.*_debug*
+      - binary_sensor.*_update_available
+
+      # ------------------------------------------------------
+      # Shelly – Behold effekt og energi
+      # ------------------------------------------------------
+
+      - sensor.shelly*_rssi
+      - sensor.shelly*_wifi*
+      - sensor.shelly*_uptime
+      - sensor.shelly*_temperature
+      - sensor.shelly*_device_temperature
+      - sensor.shelly*_voltage
+      - sensor.shelly*_current
+
+      # ------------------------------------------------------
+      # Tuya – Diagnostiske målinger
+      # ------------------------------------------------------
+
+      - sensor.tuya_*_voltage
+      - sensor.tuya_*_current
+      - sensor.*_tuya*_spaending
+      - sensor.*_tuya*_strom
+
+      # ------------------------------------------------------
+      # IKEA Inspelning
+      # ------------------------------------------------------
+
+      - sensor.ikea_inspelning*current
+      - sensor.ikea_inspelning*voltage
+
+      # ------------------------------------------------------
+      # iCloud3
+      # ------------------------------------------------------
+
+      - sensor.icloud3_*
+
+      # ------------------------------------------------------
+      # Bambu Lab – 3D-printere
+      # ------------------------------------------------------
+
+      - sensor.bambu_*
+      - sensor.h2d*
+      - sensor.p1s*
+
+      # ------------------------------------------------------
+      # OpenUV og pollen
+      # ------------------------------------------------------
+
+      - sensor.openuv*
+      - sensor.*pollen*
+
+      # ------------------------------------------------------
+      # AdGuard – Ikke aktivt anvendt
+      # ------------------------------------------------------
+
+      - sensor.adguard*
+
+      # ------------------------------------------------------
+      # Synology NAS
+      # Kun entities angivet under INCLUDE registreres
+      # ------------------------------------------------------
+
+      - sensor.diskstation_*
+      - sensor.thecloud_*

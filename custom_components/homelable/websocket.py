@@ -12,6 +12,7 @@ from . import proxmox, racks, scanner
 from .const import DESIGN_TYPES, DOMAIN, SCAN_SIGNAL, SERVICE_STATUS_SIGNAL
 from .coordinator import DeviceScanError
 from .media import delete_media
+from .websocket_documents import async_register_document_commands
 from .zha import ZhaNotReadyError
 from .zigbee import ZigbeeMqttNotReadyError
 from .zwave import ZwaveMqttNotReadyError
@@ -39,6 +40,7 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_scan_get_config)
     websocket_api.async_register_command(hass, ws_scan_clear)
     websocket_api.async_register_command(hass, ws_status_get)
+    websocket_api.async_register_command(hass, ws_status_check)
     websocket_api.async_register_command(hass, ws_status_subscribe)
     websocket_api.async_register_command(hass, ws_service_status_subscribe)
     websocket_api.async_register_command(hass, ws_scan_subscribe)
@@ -61,6 +63,7 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_racks_inventory)
     websocket_api.async_register_command(hass, ws_scan_add_pending)
     websocket_api.async_register_command(hass, ws_scan_update_pending)
+    async_register_document_commands(hass)
 
 
 def _coordinator(hass: HomeAssistant):
@@ -505,6 +508,38 @@ async def ws_status_get(
 
 
 @websocket_api.websocket_command(
+    {
+        vol.Required("type"): "homelable/status/check",
+        vol.Required("node_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_status_check(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Check one node now, with its configured check method.
+
+    Returns ``{status, response_time_ms, check_method}`` and pushes the updated map to every
+    ``homelable/status/subscribe`` client. Not admin-gated, like status/get:
+    the probe only ever targets what is already saved on the node, the same
+    host the periodic check hits. The coordinator bounds it: probes share the
+    periodic refresh's concurrency cap, and repeat requests for a device wait
+    on the probe already in flight.
+    """
+    coord = _coordinator(hass)
+    if coord is None:
+        _send_not_setup(connection, msg["id"])
+        return
+    result = await coord.async_check_node(msg["node_id"])
+    if result is None:
+        connection.send_error(
+            msg["id"], "not_found", "Node not found or has no status check"
+        )
+        return
+    connection.send_result(msg["id"], result)
+
+
+@websocket_api.websocket_command(
     {vol.Required("type"): "homelable/status/subscribe"}
 )
 @callback
@@ -752,7 +787,7 @@ async def ws_zigbee_devices(
         return
     backend = coord.resolve_zigbee_backend(msg.get("backend"))
     try:
-        nodes, edges = await coord.fetch_zigbee_networkmap(backend)
+        nodes, edges, failures = await coord.fetch_zigbee_networkmap(backend)
     except ZhaNotReadyError as exc:
         connection.send_error(msg["id"], "zha_not_configured", str(exc))
         return
@@ -771,7 +806,11 @@ async def ws_zigbee_devices(
             "nodes": nodes,
             "edges": edges,
             "backend": backend,
-            "base_topic": coord.get_zigbee_base_topic(),
+            # `base_topic` keeps its old single-string shape for existing
+            # clients; `base_topics` / `failed_topics` carry the per-instance view.
+            "base_topic": ", ".join(coord.get_zigbee_base_topics()),
+            "base_topics": coord.get_zigbee_base_topics(),
+            "failed_topics": failures,
         },
     )
 

@@ -1,0 +1,28 @@
+- sensor:
+    - name: "TheCloud Free Space"
+      unique_id: thecloud_free_space
+      icon: mdi:server
+      device_class: data_size
+      state_class: measurement
+      unit_of_measurement: "TB"
+      availability: >-
+        {{ is_number(states('sensor.thecloud_volume_1_total_size')) and
+           is_number(states('sensor.thecloud_volume_1_used_space')) }}
+      state: >-
+        {% set total = states('sensor.thecloud_volume_1_total_size') | float(0) %}
+        {% set used = states('sensor.thecloud_volume_1_used_space') | float(0) %}
+        {{ (total - used) | round(2) }}
+
+    - name: "DeskStation Free Space"
+      unique_id: deskstation_free_space
+      icon: mdi:server
+      device_class: data_size
+      state_class: measurement
+      unit_of_measurement: "TB"
+      availability: >-
+        {{ is_number(states('sensor.diskstation_volume_1_total_size')) and
+           is_number(states('sensor.diskstation_volume_1_used_space')) }}
+      state: >-
+        {% set total = states('sensor.diskstation_volume_1_total_size') | float(0) %}
+        {% set used = states('sensor.diskstation_volume_1_used_space') | float(0) %}
+        {{ (total - used) | round(2) }}

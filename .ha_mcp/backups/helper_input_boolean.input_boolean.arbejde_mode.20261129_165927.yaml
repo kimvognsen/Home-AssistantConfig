@@ -1,0 +1,11 @@
+# ha_mcp_backup
+schema_version: 1
+domain: helper_input_boolean
+entity_id: input_boolean.arbejde_mode
+captured: '2026-11-29T16:59:27.793293+00:00'
+tool: ha_remove_helpers_integrations
+config:
+  id: arbejde_mode
+  name: Arbejde Mode
+  icon: mdi:factory
+  registry_icon: null

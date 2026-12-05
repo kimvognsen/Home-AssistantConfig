@@ -1,0 +1,32 @@
+# ha_mcp_backup
+schema_version: 1
+domain: automation
+entity_id: automation.notifikation_eeese_luna_vandbeholder_fuld
+captured: '2026-11-20T12:35:32.015084+00:00'
+tool: ha_config_set_automation
+config:
+  id: '1794862457262'
+  alias: Notifikation - eeese Luna vandbeholder fuld
+  description: "Sender besked til Kim og Gitte n\xE5r eeese Luna melder fuld vandbeholder.\
+    \ Kontrollerer ogs\xE5 status ved HA-genstart."
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.bryggers_eeese_luna_dehumidifier_water_tank_full
+    to: 'on'
+    id: tank_full
+  - trigger: homeassistant
+    event: start
+    id: ha_start
+  conditions:
+  - condition: state
+    entity_id: binary_sensor.bryggers_eeese_luna_dehumidifier_water_tank_full
+    state: 'on'
+  actions:
+  - action: notify.send_message
+    target:
+      entity_id:
+      - notify.kims_mobiltelefon
+      - notify.gittes_mobiltelefon
+    data:
+      message: "Affugteren eeese Luna i bryggerset har fuld vandbeholder. T\xF8m beholderen."
+  mode: single

@@ -156,6 +156,7 @@
                             "chamber_low_temperature": "Kamra alacsony hőmérséklet védelem",
                             "chamber_overheat": "Kamra túlmelegedés védelem",
                             "communication_error": "Kommunikációs hiba",
+                            "door_open": "Ajtó nyitva",
                             "drain_blocked": "Leeresztő blokk",
                             "evaporation_tray_low_temperature": "Elpárologtató tálcán alacsony hőmérséklet védelem",
                             "evaporation_tray_overheat": "Elpárologtató tálcán túlmelegedés védelem",
@@ -163,6 +164,8 @@
                             "firewall_sensor_fault": "Tűzfal érzékelő hiba",
                             "gas_leak": "Gázszivárgás",
                             "heating_fault": "Fűtési hiba",
+                            "high_temperature": "Magas hőmérséklet",
+                            "low_temperature": "Alacsony hőmérséklet",
                             "no_water": "Nincs víz",
                             "ok": "OK",
                             "overflow": "Túlfolyás",
@@ -354,6 +357,19 @@
                     }
                 }
             },
+            "fireplace": {
+                "name": "Kandalló",
+                "state_attributes": {
+                    "preset_mode": {
+                        "state": {
+                            "low": "Alacsony",
+                            "medium": "Közepes",
+                            "high": "Magas",
+                            "flame_only": "Csak láng"
+                        }
+                    }
+                }
+            },
             "heater": {
                 "name": "Fűtő",
                 "state_attributes": {
@@ -451,6 +467,7 @@
                             "medium": "Közepes",
                             "high": "Magas",
                             "strong": "Erős",
+                            "fresh": "Friss",
                             "displayoff": "Kijelző kikapcsolva"
                         }
                     }
@@ -704,6 +721,13 @@
                     "slovak": "Slovenčina",
                     "thai": "ไทย",
                     "vietnamese": "Tiếng Việt",
+                    "english_au": "English (Australia)",
+                    "english_ca": "English (Canada)",
+                    "english_in": "English (India)",
+                    "english_us": "English (United States)",
+                    "french_ca": "Français (Canada)",
+                    "hindi": "हिंदी",
+                    "spanish_us": "Español (Estados Unidos)",
                     "off": "Ki"
                 }
             },
@@ -724,7 +748,12 @@
                     "custom": "Egyéni",
                     "mode_1": "Mód 1",
                     "mode_2": "Mód 2",
-                    "mode_3": "Mód 3"
+                    "mode_3": "Mód 3",
+                    "door": "Ajtó",
+                    "24h": "24 óra",
+                    "30m": "30 perc",
+                    "1m": "1 perc"
+                    
                 }
             },
             "mopping": {

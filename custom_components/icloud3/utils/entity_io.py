@@ -2,17 +2,22 @@
 from ..global_variables import GlobalVariables as Gb
 from ..const            import (PLATFORM_DEVICE_TRACKER, PLATFORM_SENSOR, DOMAIN, SENSOR, ICLOUD3LC,
                                 HIGH_INTEGER, NOT_SET,
-                                HOME, ZONE, UTC_TIME, MOBAPP_TRIGGER_ABBREVIATIONS,
-                                TRACE_ATTRS_BASE, TRACE_ICLOUD_ATTRS_BASE,                                BATTERY_LEVEL, BATTERY_STATUS, BATTERY_STATUS_CODES,
+                                HOME, UTC_TIME, MOBAPP_TRIGGER_ABBREVIATIONS,
+                                BATTERY_LEVEL, BATTERY_STATUS_CODES,
                                 LAST_CHANGED_SECS, LAST_CHANGED_TIME,
                                 LAST_UPDATED_SECS, LAST_UPDATED_TIME,
-                                STATE, LOCATION, ATTRIBUTES, TRIGGER, RAW_MODEL)
+                                STATE, LOCATION, ATTRIBUTES, RAW_MODEL,
+                                BATTERY_CHARGING, BATTERY_CHARGING_DESC, BATTERY_LEVEL_LOW,
+                                CHARGING_UNKNOWN, CHARGING_LOW, CHARGING_NOTCHARGING,
+                                CHARGING_CHARGING, CHARGING_CHARGED, )
+from ..const_config     import (ZONE, BATTERY_STATUS, TRIGGER, )
 from ..const_sensor     import (ICLOUD3_INTERNAL_SENSORS_ID, SENSOR_DEFINITION, )
 from .utils             import (instr,  is_empty, isnot_empty,
                                 list_add, list_del, list_to_str, set_to_list, )
 from .messaging         import (log_info_msg, log_debug_msg, log_exception,
-                                log_error_msg, log_data,
+                                log_error_msg,
                                 _evlog, _log, )
+from .rawdata_logging   import (log_data, )
 from .time_util         import (secs_to_time)
 
 from homeassistant.helpers import entity_registry as er, device_registry as dr
@@ -66,9 +71,18 @@ def get_state(entity_id):
     return state
 
 #--------------------------------------------------------------------
-def get_attributes(entity_id):
+def get_attributes(entity_id, battery_state_entity_id=None):
     """
     Return the attributes of an entity.
+
+    battery_state_entity_id - The MobApp battery_state sensor used to set the charging
+        status of a battery level entity. The icon is used if it is not available.
+
+    entity_attrs={'unit_of_measurement': '%', 'device_class': 'battery', 'icon': 'mdi:battery',
+    'friendly_name': 'Gary-iPhone-app Battery Level', 'last_changed_secs': 1792953895,
+    'last_changed_time': '2:44:55p', 'last_updated_secs': 1792953895, '
+    last_updated_time': '2:44:55p', 'last_reported_secs': 1792957043,
+    'last_reported_time': '3:37:23p', 'state': '100'}
     """
 
     try:
@@ -88,9 +102,10 @@ def get_attributes(entity_id):
         entity_attrs['last_reported_time'] = secs_to_time(last_reported_secs)
         entity_attrs[STATE] = entity_state
 
-        if BATTERY_STATUS in entity_attrs:
-            battery_status = entity_attrs[BATTERY_STATUS].lower()
-            entity_attrs[BATTERY_STATUS] = BATTERY_STATUS_CODES.get(battery_status, battery_status)
+        if entity_attrs.get('device_class') == 'battery':
+            battery_status = _get_battery_status(battery_state_entity_id)
+            entity_attrs = _set_battery_attrs(entity_attrs, battery_status)
+
 
     except (KeyError, AttributeError):
         entity_attrs = {}
@@ -133,6 +148,99 @@ def get_last_changed_time(entity_id):
 
     return time_secs
 
+#--------------------------------------------------------------------
+def get_mobapp_battery_attrs(battery_level_entity_id, battery_state_entity_id=None):
+    '''
+    Return the battery attributes for the MobApp battery_level sensor. The MobApp
+    device_tracker is used if the battery_level sensor is not available. Its battery_level
+    attribute is only updated when the MobApp sends a location update.
+    '''
+    if battery_level_entity_id.startswith('device_tracker.') is False:
+        return get_attributes(battery_level_entity_id, battery_state_entity_id)
+
+    entity_attrs = get_attributes(battery_level_entity_id)
+    if entity_attrs.get(BATTERY_LEVEL) is None:
+        return {}
+
+    entity_attrs[STATE] = entity_attrs[BATTERY_LEVEL]
+    battery_status = _get_battery_status(battery_state_entity_id)
+
+    return _set_battery_attrs(entity_attrs, battery_status)
+
+#--------------------------------------------------------------------
+def _get_battery_status(battery_state_entity_id):
+    '''
+    Get the MobApp battery_state sensor value converted by BATTERY_STATUS_CODES
+
+    Return:
+        'full', 'charging' or 'not charging'
+        None - The sensor is not available or its state is unknown
+    '''
+    if battery_state_entity_id in [None, '']:
+        return None
+
+    try:
+        entity_data = Gb.hass.states.get(battery_state_entity_id)
+        if entity_data is None:
+            return None
+
+        # 'full' is kept so it is not reported as not charging. The device is plugged in
+        # and fully charged (iOS also reports an unknown battery state as Full)
+        battery_state = entity_data.state.lower()
+        if battery_state in ['full', 'charged']:
+            return 'full'
+
+        battery_status = BATTERY_STATUS_CODES.get(battery_state, '')
+
+    except Exception as err:
+        log_exception(err)
+        return None
+
+    return battery_status or None
+
+#--------------------------------------------------------------------
+def _set_battery_attrs(entity_attrs, battery_status=None):
+    '''
+    entity_attrs={'unit_of_measurement': '%', 'device_class': 'battery',
+    'icon': 'mdi:battery-90', 'friendly_name': 'Lillian-iPad-app Lillian-iPad Battery Level',
+    'last_changed_secs': 1792938245, 'last_changed_time': '10:24:05a', 'last_updated_secs': 1792938245,
+    'last_updated_time': '10:24:05a', 'last_reported_secs': 1792938245, 'last_reported_time': '10:24:05a',
+    'state': '95'}
+
+    battery_status - 'full'/'charging'/'not charging' from the MobApp battery_state sensor.
+        The battery level icon is checked if it is None.
+
+    The MobApp battery level is rounded to 5% (98% is reported as 100%) so 100% is only
+    Charged when there is no battery_state sensor. Otherwise the battery_state is used.
+    '''
+    try:
+        entity_attrs[STATE] = int(entity_attrs[STATE])
+        battery_level  = entity_attrs[STATE]
+
+        if battery_status is None:
+            is_charged  = (battery_level > 99)
+            is_charging = instr(entity_attrs.get('icon', ''), 'charging')
+        else:
+            is_charged  = (battery_status == 'full')
+            is_charging = (battery_status == 'charging')
+
+        #BATTERY_CHARGING_DESC = ['Unknown', 'Low', 'NotCharging', 'Charging', 'Charged']
+        if is_charged:
+            charging_state = CHARGING_CHARGED
+        elif is_charging:
+            charging_state = CHARGING_CHARGING
+        elif battery_level > 0 and battery_level < BATTERY_LEVEL_LOW:
+            charging_state = CHARGING_LOW
+        else:
+            charging_state = CHARGING_NOTCHARGING
+
+        entity_attrs[BATTERY_CHARGING] = charging_state
+        entity_attrs[BATTERY_STATUS] = BATTERY_CHARGING_DESC[charging_state]
+
+    except Exception as err:
+        log_exception(err)
+
+    return entity_attrs
 #--------------------------------------------------------------------
 def get_entity_registry_data(platform=None, domain=None):
     """
@@ -395,13 +503,6 @@ def update_entity(entity_id, **kwargs):
         # log_exception(err)
         return False
 
-#................................................................................
-def is_entity_available(entity_id):
-    try:
-        entity_reg = er.async_get(Gb.hass)
-        entity_reg._entity_id_available(entity_id, None)
-    except:
-        return True
 
 #<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 #
@@ -438,45 +539,45 @@ def extract_attr_value(attributes, attribute_name, numeric=False):
         return ''
 
 #--------------------------------------------------------------------
-def trace_device_attributes(Device, description, fct_name, attrs):
+# def trace_device_attributes(Device, description, fct_name, attrs):
 
-    try:
-        #Extract only attrs needed to update the device
-        if attrs is None:
-            return
+#     try:
+#         #Extract only attrs needed to update the device
+#         if attrs is None:
+#             return
 
-        attrs_in_attrs = {}
-        if description.find("iCloud") >= 0:
-            attrs_base_elements = TRACE_ICLOUD_ATTRS_BASE
-            if LOCATION in attrs:
-                attrs_in_attrs  = attrs[LOCATION]
-        elif 'Zone' in description:
-            attrs_base_elements = attrs
-        else:
-            attrs_base_elements = TRACE_ATTRS_BASE
-            if ATTRIBUTES in attrs:
-                attrs_in_attrs  = attrs[ATTRIBUTES]
+#         attrs_in_attrs = {}
+#         if description.find("iCloud") >= 0:
+#             attrs_base_elements = TRACE_ICLOUD_ATTRS_BASE
+#             if LOCATION in attrs:
+#                 attrs_in_attrs  = attrs[LOCATION]
+#         elif 'Zone' in description:
+#             attrs_base_elements = attrs
+#         else:
+#             attrs_base_elements = TRACE_ATTRS_BASE
+#             if ATTRIBUTES in attrs:
+#                 attrs_in_attrs  = attrs[ATTRIBUTES]
 
-        trace_attrs = {k: v for k, v in attrs.items() \
-                            if k in attrs_base_elements}
+#         trace_attrs = {k: v for k, v in attrs.items() \
+#                             if k in attrs_base_elements}
 
-        trace_attrs_in_attrs = {k: v for k, v in attrs_in_attrs.items() \
-                            if k in attrs_base_elements}
+#         trace_attrs_in_attrs = {k: v for k, v in attrs_in_attrs.items() \
+#                             if k in attrs_base_elements}
 
-        ls = Device.state_last_poll
-        cs = Device.state_this_poll
-        log_msg = (f"{description} Attrs ___ ({fct_name})")
-        log_debug_msg(Device.devicename, log_msg)
+#         ls = Device.state_last_poll
+#         cs = Device.state_this_poll
+#         log_msg = (f"{description} Attrs ___ ({fct_name})")
+#         log_debug_msg(Device.devicename, log_msg)
 
-        log_msg = (f"{description} Last State-{ls}, This State-{cs}")
-        log_debug_msg(Device.devicename, log_msg)
+#         log_msg = (f"{description} Last State-{ls}, This State-{cs}")
+#         log_debug_msg(Device.devicename, log_msg)
 
-        log_msg = (f"{description} Attrs-{trace_attrs}{trace_attrs_in_attrs}")
-        log_debug_msg(Device.devicename, log_msg)
+#         log_msg = (f"{description} Attrs-{trace_attrs}{trace_attrs_in_attrs}")
+#         log_debug_msg(Device.devicename, log_msg)
 
-        log_data(f"iCloud Rawdata - <{Device.devicename}> {description}", attrs)
+#         log_data(f"iCloud Rawdata - <{Device.devicename}> {description}", attrs)
 
-    except Exception as err:
-        pass
+#     except Exception as err:
+#         pass
 
-    return
+#     return

@@ -1,0 +1,20 @@
+# ha_mcp_backup
+schema_version: 1
+domain: entity
+entity_id: sensor.diskstation_disk_1_status_smart
+captured: '2026-12-05T11:55:29.299183+00:00'
+tool: ha_set_entity
+config:
+  id: 6f33fc407e12e635ab18e25526975514
+  entity_id: sensor.diskstation_disk_1_status_smart
+  name: null
+  icon: null
+  area_id: null
+  device_class: null
+  aliases:
+  - null
+  labels: []
+  categories: {}
+  hidden_by: null
+  disabled_by: integration
+  options: {}

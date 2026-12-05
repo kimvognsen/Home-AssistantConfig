@@ -1,0 +1,20 @@
+# ha_mcp_backup
+schema_version: 1
+domain: entity
+entity_id: sensor.thecloud_drive_2_status_smart
+captured: '2026-12-05T11:55:25.313153+00:00'
+tool: ha_set_entity
+config:
+  id: 2e28ec4d58bffaa5edd93dff7a39b3eb
+  entity_id: sensor.thecloud_drive_2_status_smart
+  name: null
+  icon: null
+  area_id: null
+  device_class: null
+  aliases:
+  - null
+  labels: []
+  categories: {}
+  hidden_by: null
+  disabled_by: integration
+  options: {}
